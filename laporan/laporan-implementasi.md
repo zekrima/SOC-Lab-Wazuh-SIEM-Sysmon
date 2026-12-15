@@ -1,6 +1,6 @@
 # LAPORAN IMPLEMENTASI PROYEK
 
-## Hybrid SOC Lab — Wazuh SIEM + Sysmon (Phase 1)
+## Hybrid SOC Lab — Wazuh SIEM + Sysmon (Phase 1 & 2)
 
 **Disusun oleh:** Zekrima Rizka · [github.com/zekrima](https://github.com/zekrima)
 **Tanggal:** 15 Desember 2026
@@ -209,6 +209,71 @@ Start-Service WazuhSvc
 
 ---
 
+### 4.6 Custom Detection Rules & Endpoint Policy (Phase 2)
+
+Sepuluh rule deteksi kustom (`100201`–`100210`) disusun untuk tiga pola ancaman: aktivitas login di luar jam kerja, brute force, serta pemindahan data besar (> 10 MB) baik di endpoint maupun jaringan.
+
+```xml
+<group name="local,soc_lab,custom_rules,">
+  <rule id="100210" level="12">
+    <if_sid>61603</if_sid>
+    <field name="win.eventdata.image" type="pcre2">(?i)powershell\.exe$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)(-enc|-encodedcommand|-w\s+hidden|-windowstyle\s+hidden)</field>
+    <description>SOC Critical: Encoded or Hidden PowerShell Execution on $(win.system.computer)</description>
+    <mitre><id>T1059.001</id></mitre>
+  </rule>
+</group>
+```
+
+Kebijakan endpoint (`windows-endpoints/agent.conf`) diperluas dengan FIM real-time pada `Downloads` dan `Public`:
+
+```xml
+<syscheck>
+  <disabled>no</disabled>
+  <directories check_all="yes" realtime="yes">C:\Users\*\Downloads</directories>
+  <directories check_all="yes" realtime="yes">C:\Users\Public</directories>
+</syscheck>
+```
+
+**Validasi dan penerapan.**
+
+```bash
+sudo chown wazuh:wazuh /var/ossec/etc/rules/local_rules.xml \
+                        /var/ossec/etc/shared/windows-endpoints/agent.conf
+sudo /var/ossec/bin/wazuh-analysisd -t
+sudo /var/ossec/bin/verify-agent-conf
+sudo systemctl restart wazuh-manager
+```
+
+**Simulasi pengujian** dari endpoint Windows 11:
+
+```powershell
+fsutil file createnew "$env:USERPROFILE\Downloads\confidential_export_12MB.zip" 12582912
+curl.exe -I https://example.com
+$payload = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes("Write-Output 'SOC-Lab-Validation-Test'"))
+powershell.exe -EncodedCommand $payload
+```
+
+**Hasil.** Dua rule kustom menyala pada percobaan pertama:
+
+| Waktu | Rule | Level | Deskripsi |
+| :--- | :-: | :-: | :--- |
+| 13:39:09 | `92213` | 15 | Executable file dropped in folder commonly used by malware |
+| 13:39:09 | `100210` | 12 | Encoded or Hidden PowerShell Execution |
+| 13:38:56 | `100209` | 10 | File Transfer Utility Executed (`curl.exe`) |
+
+Rule `92213` adalah ruleset bawaan Wazuh yang hanya dapat menyala jika event Sysmon *file create* benar-benar diterima manager — bukti bahwa pipeline telemetri endpoint berjalan end-to-end.
+
+![Daftar custom rules](../images/18-custom-rules-list.png)
+
+*Gambar 4.6 — Sepuluh custom rule termuat dengan pemetaan MITRE.*
+
+![Alert custom rules](../images/19-custom-rule-alerts.png)
+
+*Gambar 4.7 — Alert nyata dari simulasi terkendali.*
+
+---
+
 ## 5. Verifikasi
 
 ### 5.1 Status Layanan
@@ -261,13 +326,15 @@ sudo systemctl status wazuh-indexer wazuh-manager wazuh-dashboard --no-pager
 2. Sertifikat dashboard masih **self-signed**.
 3. Rule UFW masih `ALLOW IN Anywhere`; pembatasan per-subnet direkomendasikan.
 4. Keanggotaan grup agent (`windows-endpoints`) belum terverifikasi ulang.
-5. Layer jaringan (Suricata) dan simulasi serangan belum diimplementasikan.
+5. Rule bergantung telemetri yang belum tersedia: `100201`/`100202` (channel Security belum dikoleksi), `100203`–`100205` (belum ada agent Linux), `100207`/`100208` (Suricata belum terpasang).
+6. Rule `100206` (file > 10 MB) belum terbukti menyala pada pengujian.
+7. Layer jaringan (Suricata) dan simulasi serangan belum diimplementasikan.
 
 ---
 
 ## 8. Rencana Lanjutan
 
-1. **Phase 2** — Deploy `ubuntu-suricata`, integrasi `eve.json`, penulisan `local_rules.xml` untuk T1059.001, T1082, dan T1046.
+1. **Phase 2 (lanjutan)** — Deploy `ubuntu-suricata`, integrasi `eve.json` untuk mengaktifkan rule `100207`/`100208`, serta mengaktifkan channel `Security` pada `agent.conf` untuk rule `100201`/`100202`.
 2. **Phase 3** — Simulasi serangan terkendali menggunakan OpenCode AI CLI dan korelasi alert lintas layer.
 3. **Technical debt** — verifikasi grup agent, pembatasan UFW per-subnet, backup konfigurasi manager.
 
@@ -275,7 +342,7 @@ sudo systemctl status wazuh-indexer wazuh-manager wazuh-dashboard --no-pager
 
 ## 9. Kesimpulan
 
-Phase 1 berhasil membangun fondasi SOC yang berfungsi: SIEM terpusat berjalan stabil, firewall aktif dengan port minimum, kredensial default telah dirotasi, dan endpoint Windows 11 mengirim telemetri yang terlihat sebagai alert di dashboard.
+Phase 1 berhasil membangun fondasi SOC yang berfungsi: SIEM terpusat berjalan stabil, firewall aktif dengan port minimum, kredensial default telah dirotasi, dan endpoint Windows 11 mengirim telemetri yang terlihat sebagai alert di dashboard. Phase 2 menambahkan lapisan deteksi: sepuluh rule kustom bermitra MITRE yang dikompilasi di manager, dengan dua di antaranya terbukti menyala dari simulasi terkendali.
 
 Nilai teknis utama proyek ini bukan pada keberhasilan instalasi, melainkan pada dokumentasi kegagalan: alokasi LVM yang tidak memadai, validasi password yang tidak lazim, dan korupsi encoding konfigurasi Windows. Ketiganya merupakan kelas masalah yang paling sering ditemui saat deployment SIEM di lingkungan nyata.
 
@@ -301,3 +368,6 @@ Nilai teknis utama proyek ini bukan pada keberhasilan instalasi, melainkan pada 
 | A14 | `14-dashboard-overview.png` | Overview dashboard |
 | A15 | `15-dashboard-menu.png` | Navigasi dashboard |
 | A16 | `17-agent-windows-active.png` | Agent Windows aktif |
+| A17 | `18-custom-rules-list.png` | Daftar 10 custom rule + pemetaan MITRE |
+| A18 | `19-custom-rule-alerts.png` | Alert `100209`, `100210`, `92213` |
+| A19 | `20-threat-hunting-agent.png` | Threat Hunting per agent |

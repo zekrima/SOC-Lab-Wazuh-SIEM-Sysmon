@@ -1,0 +1,136 @@
+<group name="local,soc_lab,custom_rules,">
+
+  <!-- ============================================================
+       1. Windows Interactive/RDP Login di Luar Jam Kerja
+       Sumber : Windows Security Event 4624 (rule 60106)
+       MITRE  : T1078 — Valid Accounts
+       ============================================================ -->
+  <rule id="100201" level="10">
+    <if_sid>60106</if_sid>
+    <field name="win.eventdata.logonType" type="pcre2">^(2|10)$</field>
+    <time>18:00 - 07:59</time>
+    <description>SOC Alert: Windows Interactive/RDP Login Outside Working Hours by $(win.eventdata.targetUserName) on $(win.system.computer)</description>
+    <mitre>
+      <id>T1078</id>
+    </mitre>
+  </rule>
+
+  <!-- 2. Windows Interactive/RDP Login pada Akhir Pekan -->
+  <rule id="100202" level="10">
+    <if_sid>60106</if_sid>
+    <field name="win.eventdata.logonType" type="pcre2">^(2|10)$</field>
+    <weekday>weekends</weekday>
+    <description>SOC Alert: Windows Interactive/RDP Login During Weekend by $(win.eventdata.targetUserName) on $(win.system.computer)</description>
+    <mitre>
+      <id>T1078</id>
+    </mitre>
+  </rule>
+
+  <!-- ============================================================
+       3. Linux SSH Login Sukses di Luar Jam Kerja
+       Sumber : sshd (rule 5715)
+       MITRE  : T1078
+       ============================================================ -->
+  <rule id="100203" level="10">
+    <if_sid>5715</if_sid>
+    <time>18:00 - 07:59</time>
+    <description>SOC Alert: Linux SSH Login Outside Working Hours from $(srcip) on $(hostname)</description>
+    <mitre>
+      <id>T1078</id>
+    </mitre>
+  </rule>
+
+  <!-- ============================================================
+       4. Percobaan Login Gagal Tunggal di Luar Jam Kerja
+       Sumber : group authentication_failed
+       MITRE  : T1110 — Brute Force
+       ============================================================ -->
+  <rule id="100204" level="8">
+    <if_group>authentication_failed</if_group>
+    <time>18:00 - 07:59</time>
+    <description>SOC Alert: Failed Login Attempt Outside Working Hours on $(hostname)</description>
+    <mitre>
+      <id>T1110</id>
+    </mitre>
+  </rule>
+
+  <!-- 5. Brute Force di Luar Jam Kerja (>= 5x gagal dalam 2 menit) -->
+  <rule id="100205" level="12" frequency="5" timeframe="120">
+    <if_matched_sid>100204</if_matched_sid>
+    <description>SOC Critical: Multiple Failed Logins (Brute Force) Outside Working Hours on $(hostname)</description>
+    <mitre>
+      <id>T1110.001</id>
+    </mitre>
+  </rule>
+
+  <!-- ============================================================
+       6. File Baru > 10 MB di Endpoint Windows (Host FIM)
+       Sumber : Wazuh FIM / syscheck (rule 554)
+       MITRE  : T1105 — Ingress Tool Transfer
+       ============================================================ -->
+  <rule id="100206" level="10">
+    <if_sid>554</if_sid>
+    <match type="pcre2">Size: [1-9]\d{7,}</match>
+    <description>SOC Alert: Large File (> 10 MB) Created/Downloaded on Endpoint: $(file)</description>
+    <mitre>
+      <id>T1105</id>
+    </mitre>
+  </rule>
+
+  <!-- ============================================================
+       7. Upload Data Outbound > 10 MB (Suricata Flow)
+       Sumber : Suricata EVE JSON (rule 86600)
+       MITRE  : T1048 — Exfiltration Over Alternative Protocol
+       ============================================================ -->
+  <rule id="100207" level="12">
+    <if_sid>86600</if_sid>
+    <field name="event_type" type="pcre2">^flow$</field>
+    <field name="flow.bytes_toserver" type="pcre2">^([1-9]\d{7,})$</field>
+    <description>SOC Critical: Large Outbound Data Upload (> 10 MB) Detected from $(src_ip) to $(dest_ip):$(dest_port)</description>
+    <mitre>
+      <id>T1048</id>
+    </mitre>
+  </rule>
+
+  <!-- 8. Download Data Inbound > 10 MB (Suricata Flow) -->
+  <rule id="100208" level="10">
+    <if_sid>86600</if_sid>
+    <field name="event_type" type="pcre2">^flow$</field>
+    <field name="flow.bytes_toclient" type="pcre2">^([1-9]\d{7,})$</field>
+    <description>SOC Alert: Large Inbound Data Download (> 10 MB) Detected by $(dest_ip) from $(src_ip):$(src_port)</description>
+    <mitre>
+      <id>T1105</id>
+    </mitre>
+  </rule>
+
+  <!-- ============================================================
+       9. Eksekusi Utilitas Download CLI
+       Sumber : Sysmon Event ID 1 (rule 61603)
+       MITRE  : T1105
+       ============================================================ -->
+  <rule id="100209" level="10">
+    <if_sid>61603</if_sid>
+    <field name="win.eventdata.image" type="pcre2">(?i)(curl|wget|certutil|bitsadmin)\.exe$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)(http://|https://|-urlcache|/transfer)</field>
+    <description>SOC Alert: File Transfer Utility Executed ($(win.eventdata.image)) on $(win.system.computer)</description>
+    <mitre>
+      <id>T1105</id>
+    </mitre>
+  </rule>
+
+  <!-- ============================================================
+       10. Eksekusi PowerShell Terenkripsi / Hidden Window
+       Sumber : Sysmon Event ID 1 (rule 61603)
+       MITRE  : T1059.001 — Command and Scripting Interpreter
+       ============================================================ -->
+  <rule id="100210" level="12">
+    <if_sid>61603</if_sid>
+    <field name="win.eventdata.image" type="pcre2">(?i)powershell\.exe$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)(-enc|-encodedcommand|-w\s+hidden|-windowstyle\s+hidden)</field>
+    <description>SOC Critical: Encoded or Hidden PowerShell Execution on $(win.system.computer)</description>
+    <mitre>
+      <id>T1059.001</id>
+    </mitre>
+  </rule>
+
+</group>

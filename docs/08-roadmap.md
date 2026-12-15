@@ -31,31 +31,37 @@ Phase 1 selesai: SIEM hidup, firewall aktif, endpoint terpantau. Berikut rencana
 
 Kriteria selesai: alert Suricata muncul di dashboard dengan `decoder.name: json` dan rule ID Suricata.
 
-### 2.3 Custom Detection Rules (`local_rules.xml`)
+### 2.3 Custom Detection Rules (`local_rules.xml`) — ✅ SELESAI
 
-| Rule | Teknik | Sumber | Kriteria Selesai |
+10 rule (`100201`–`100210`) sudah termuat di manager dan terdokumentasi di **[10 · Custom Detection Rules](10-custom-detection-rules.md)**.
+
+| Rule | Teknik | Sumber | Status |
 | :--- | :--- | :--- | :--- |
-| Encoded PowerShell | T1059.001 | Sysmon ID 1 / PowerShell 4104 | Alert level ≥ 10 saat `-enc` dijalankan |
-| System Discovery | T1082 | Sysmon ID 1 (`systeminfo`, `whoami /all`) | Alert muncul dengan MITRE mapping |
-| Network Service Discovery | T1046 | Suricata scan rules | Alert berkorelasi dengan source IP yang sama |
+| `100210` Encoded PowerShell | T1059.001 | Sysmon ID 1 | ✅ terbukti menyala |
+| `100209` Transfer utility CLI | T1105 | Sysmon ID 1 | ✅ terbukti menyala |
+| `100206` File > 10 MB (FIM) | T1105 | syscheck `554` | ⚠️ belum dipicu |
+| `100201`/`100202` Logon luar jam kerja | T1078 | Security `60106` | ⏳ butuh channel Security |
+| `100203`–`100205` SSH & brute force | T1078/T1110 | sshd | ⏳ butuh agent Linux |
+| `100207`/`100208` Flow > 10 MB | T1048/T1105 | Suricata `86600` | ⏳ butuh Suricata |
 
-Contoh kerangka:
+Sisa pekerjaan detection engineering:
+
+- [ ] Aktifkan channel `Security` pada `agent.conf` → mengaktifkan `100201`/`100202`
+- [ ] Rule *System Discovery* (T1082) dan *Network Service Discovery* (T1046)
+- [ ] Uji rule Suricata (`100207`/`100208`) setelah sensor jaringan hidup
+- [ ] `wazuh-logtest` sebagai unit test ruleset sebelum deploy
+
+Implementasi nyata (bukan contoh) ada di [`configs/local_rules.xml`](../configs/local_rules.xml):
 
 ```xml
-<group name="windows,sysmon,">
-  <rule id="100100" level="12">
-    <if_sid>61603</if_sid>
-    <field name="win.eventdata.image">powershell.exe</field>
-    <field name="win.eventdata.commandLine" type="pcre2">(?i)-enc(odedcommand)?\s</field>
-    <description>PowerShell encoded command (T1059.001)</description>
-    <mitre>
-      <id>T1059.001</id>
-    </mitre>
-  </rule>
-</group>
+<rule id="100210" level="12">
+  <if_sid>61603</if_sid>
+  <field name="win.eventdata.image" type="pcre2">(?i)powershell\.exe$</field>
+  <field name="win.eventdata.commandLine" type="pcre2">(?i)(-enc|-encodedcommand|-w\s+hidden|-windowstyle\s+hidden)</field>
+  <description>SOC Critical: Encoded or Hidden PowerShell Execution on $(win.system.computer)</description>
+  <mitre><id>T1059.001</id></mitre>
+</rule>
 ```
-
-Kriteria selesai: `wazuh-logtest` mengembalikan rule `100100` untuk sampel command line, dan alert muncul di dashboard.
 
 ### 2.4 Dashboard & Reporting
 

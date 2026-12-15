@@ -53,7 +53,7 @@ File: `/var/ossec/etc/shared/windows-endpoints/agent.conf`
 </agent_config>
 ```
 
-Salinan siap pakai: [`configs/windows-endpoints-agent.conf`](../configs/windows-endpoints-agent.conf)
+Salinan siap pakai: [`configs/windows-endpoints-agent.conf`](../configs/windows-endpoints-agent.conf). Versi yang dipakai pada Phase 2 menambahkan blok `syscheck` (FIM real-time) — lihat [10 · Custom Detection Rules](10-custom-detection-rules.md).
 
 Mengapa dua channel ini:
 

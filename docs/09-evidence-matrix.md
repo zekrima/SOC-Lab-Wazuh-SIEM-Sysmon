@@ -34,20 +34,36 @@ Legenda status:
 | 18 | Grup `windows-endpoints` dibuat | *tidak ada capture `agent_groups -l`* | ⚠️ |
 | 19 | `verify-agent-conf: OK` | *tidak ada capture* | ⚠️ |
 | 20 | Agent berada di grup `windows-endpoints` | Capture menunjukkan grup `default` | ⚠️ |
-| 21 | Sysmon64 terpasang & menghasilkan event | *tidak ada capture* | ⚠️ |
+| 21 | Sysmon64 terpasang & menghasilkan event | Terbukti tidak langsung: rule `92213` (Sysmon FileCreate) menyala pada [19](../images/19-custom-rule-alerts.png) | ✅ |
 | 22 | Password admin dirotasi | Capture asli memuat password plaintext sehingga **dihapus** dari repo; bukti diganti transkrip teks di [04](04-hardening-ufw.md) | ⚠️ |
 | 23 | `wazuh-install-files.tar` dihapus | Terlihat pada capture [06](../images/06-reinstall-setelah-cleanup.png) (`rm -f`) | ✅ |
 
 ---
 
-## Phase 2–3 (belum dikerjakan)
+## Phase 2 — Detection Engineering
+
+| # | Klaim | Bukti | Status |
+| :-: | :--- | :--- | :---: |
+| 24 | 10 rule kustom (`100201`–`100210`) termuat di manager | [18-custom-rules-list.png](../images/18-custom-rules-list.png) | ✅ |
+| 25 | Rule `100209` (transfer utility) menyala | [19-custom-rule-alerts.png](../images/19-custom-rule-alerts.png) | ✅ |
+| 26 | Rule `100210` (encoded PowerShell) menyala, level 12 | [19-custom-rule-alerts.png](../images/19-custom-rule-alerts.png) | ✅ |
+| 27 | Rule bawaan `92213` (level 15) menyala → pipeline Sysmon utuh | [19-custom-rule-alerts.png](../images/19-custom-rule-alerts.png) | ✅ |
+| 28 | Threat Hunting per agent (`agent.id: 001`) | [20-threat-hunting-agent.png](../images/20-threat-hunting-agent.png) | ✅ |
+| 29 | `wazuh-analysisd -t` & `verify-agent-conf` OK | *tidak ada capture* | ⚠️ |
+| 30 | FIM real-time aktif & rule `100206` menyala | *belum dipicu* | ⚠️ |
+| 31 | Rule `100201`/`100202` aktif | Dormant — channel `Security` belum dikoleksi | ⏳ |
+| 32 | Rule `100203`–`100205` aktif | Dormant — belum ada agent Linux | ⏳ |
+| 33 | Rule `100207`/`100208` aktif | Dormant — Suricata belum terpasang | ⏳ |
+
+---
+
+## Phase 3 (belum dikerjakan)
 
 | # | Klaim | Status |
 | :-: | :--- | :---: |
-| 24 | Suricata IDS berjalan & mengirim EVE JSON | ⏳ |
-| 25 | Custom rules `local_rules.xml` (T1059.001, T1082, T1046) | ⏳ |
-| 26 | Simulasi serangan via OpenCode AI CLI | ⏳ |
-| 27 | Korelasi alert lintas layer (endpoint + network) | ⏳ |
+| 34 | Suricata IDS berjalan & mengirim EVE JSON | ⏳ |
+| 35 | Simulasi serangan via OpenCode AI CLI | ⏳ |
+| 36 | Korelasi alert lintas layer (endpoint + network) | ⏳ |
 
 ---
 
@@ -59,10 +75,11 @@ Untuk menutup gap di atas, cukup tambahkan screenshot berikut (tanpa perlu mengu
 | :--- | :--- |
 | Kapasitas disk setelah resize | `df -h / && sudo vgdisplay` |
 | Daftar grup agent | `sudo /var/ossec/bin/agent_groups -l` |
-| Validasi `agent.conf` | `sudo /var/ossec/bin/verify-agent-conf` |
+| Validasi ruleset & `agent.conf` | `sudo /var/ossec/bin/wazuh-analysisd -t && sudo /var/ossec/bin/verify-agent-conf` |
 | Keanggotaan agent | `sudo /var/ossec/bin/agent_control -l` |
 | Status Sysmon | `Get-Service Sysmon64` + `Get-WinEvent -LogName "Microsoft-Windows-Sysmon/Operational" -MaxEvents 3` |
 | Rotasi password (aman) | Jalankan ulang dengan password disamarkan, atau gunakan transkrip teks |
+| Trigger FIM > 10 MB | `fsutil file createnew "$env:USERPROFILE\Downloads\test_12MB.zip" 12582912` lalu tunggu alert `100206` |
 | Event Sysmon masuk ke Wazuh | Dashboard → Threat Hunting → filter `rule.groups: sysmon` |
 
 Setelah capture ditambahkan, ubah status ⚠️ menjadi ✅ di tabel ini dan di README.

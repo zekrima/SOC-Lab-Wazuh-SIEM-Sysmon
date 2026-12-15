@@ -8,6 +8,8 @@
 ![Firewall](https://img.shields.io/badge/Firewall-UFW_5_rules-2E7D32)
 ![MITRE](https://img.shields.io/badge/MITRE_ATT%26CK-mapped-B71C1C)
 ![Phase](https://img.shields.io/badge/Phase_1-Completed-success)
+![Phase 2](https://img.shields.io/badge/Phase_2-Detection_Engineering-blue)
+![Rules](https://img.shields.io/badge/Custom_rules-10_live-B71C1C)
 ![License](https://img.shields.io/badge/License-MIT-yellow)
 
 ---
@@ -32,6 +34,7 @@ The project focuses on the part of SOC engineering that is usually skipped in tu
 | Port firewall dibuka | 5 rule (22, 123/udp, 443, 1514, 1515) + IPv6 | [capture](images/10-ufw-status-numbered.png) |
 | Endpoint terpantau | 1 agent Windows 11 **active** | [capture](images/17-agent-windows-active.png) |
 | Alert 24 jam pertama | 319 event (131 medium, 188 low) | [capture](images/14-dashboard-overview.png) |
+| Custom detection rules | 10 rule live (`100201`–`100210`), 2 terbukti firing | [capture](images/19-custom-rule-alerts.png) |
 
 ---
 
@@ -91,9 +94,11 @@ Legenda: garis **tebal** = sudah diimplementasikan & terverifikasi · garis **pu
 │   ├── 07-troubleshooting.md     # Matriks kendala → solusi
 │   ├── 08-roadmap.md
 │   ├── 09-evidence-matrix.md     # Klaim ↔ bukti capture
+│   ├── 10-custom-detection-rules.md  # Phase 2: 10 rule kustom
 │   └── arsip/                    # Dokumentasi versi awal
 ├── configs/
-│   ├── windows-endpoints-agent.conf   # agent.conf terpusat
+│   ├── local_rules.xml                # 10 custom detection rules
+│   ├── windows-endpoints-agent.conf   # agent.conf terpusat + FIM
 │   └── sysmon/README.md
 ├── scripts/
 │   ├── 00-install-wazuh-server.sh
@@ -102,7 +107,7 @@ Legenda: garis **tebal** = sudah diimplementasikan & terverifikasi · garis **pu
 │   └── 03-install-sysmon.ps1
 ├── laporan/
 │   └── laporan-implementasi.md   # Format siap Word
-├── images/                       # 16 bukti capture + 2 diagram referensi
+├── images/                       # 19 bukti capture + 2 diagram referensi
 ├── LICENSE
 └── .gitignore
 ```
@@ -175,6 +180,35 @@ Agent `ThinkBook` (Windows 11) terdaftar dan **active**, mengirim event ke manag
 
 ---
 
+## 🔍 Phase 2 — Detection Engineering
+
+Sepuluh rule kustom (`100201`–`100210`) dipetakan ke MITRE ATT&CK, ditambah kebijakan endpoint terpusat dengan FIM real-time. Dua rule sudah terbukti menghasilkan alert nyata dari simulasi terkendali.
+
+| ID | Level | Skenario | MITRE |
+| :--- | :-: | :--- | :--- |
+| `100201` | 10 | Windows Interactive/RDP login di luar jam kerja | T1078 |
+| `100202` | 10 | Windows Interactive/RDP login akhir pekan | T1078 |
+| `100203` | 10 | Linux SSH login sukses di luar jam kerja | T1078 |
+| `100204` | 8 | Login gagal tunggal di luar jam kerja | T1110 |
+| `100205` | 12 | Brute force ≥ 5× / 2 menit | T1110.001 |
+| `100206` | 10 | File baru > 10 MB di endpoint (FIM) | T1105 |
+| `100207` | 12 | Upload outbound > 10 MB (Suricata flow) | T1048 |
+| `100208` | 10 | Download inbound > 10 MB (Suricata flow) | T1105 |
+| `100209` | 10 | Eksekusi `curl`/`wget`/`certutil`/`bitsadmin` | T1105 |
+| `100210` | 12 | PowerShell ter-encode / hidden window | T1059.001 |
+
+![Daftar custom rules](images/18-custom-rules-list.png)
+
+**Bukti alert** — rule `100210` (level 12), `100209` (level 10), dan rule bawaan `92213` (level 15) menyala dari satu sesi simulasi:
+
+![Alert custom rules](images/19-custom-rule-alerts.png)
+
+> Alert `92213` penting: rule itu hanya bisa menyala jika event **Sysmon file create** benar-benar sampai ke manager — bukti pipeline end-to-end, bukan sekadar agent "active".
+
+Implementasi, prosedur deployment, dan analisis keterbatasan: [docs/10-custom-detection-rules.md](docs/10-custom-detection-rules.md)
+
+---
+
 ## 🧪 Matriks Troubleshooting
 
 | # | Gejala | Akar Masalah | Solusi |
@@ -195,9 +229,10 @@ Transparansi status lebih penting daripada klaim berlebihan:
 - [x] SIEM server live + dashboard HTTPS
 - [x] UFW aktif dengan 5 rule (IPv4 + IPv6)
 - [x] Endpoint Windows 11 mengirim telemetri
+- [x] **Custom detection rules** — 10 rule live, 2 terbukti firing (Phase 2)
 - [ ] **Keanggotaan grup agent** — capture dashboard masih menunjukkan grup `default`; re-assign ke `windows-endpoints` perlu diverifikasi ulang
+- [ ] **Channel Security** — rule `100201`/`100202` dorman sampai `Security` dikoleksi di `agent.conf`
 - [ ] **Suricata IDS** pada VM kedua + forwarding `eve.json` (Phase 2)
-- [ ] **Custom rules** `local_rules.xml` untuk T1059.001, T1082, T1046 (Phase 2)
 - [ ] **Simulasi serangan** OpenCode AI CLI + korelasi alert lintas layer (Phase 3)
 
 Detail: [docs/08-roadmap.md](docs/08-roadmap.md) · Status bukti per klaim: [docs/09-evidence-matrix.md](docs/09-evidence-matrix.md)
@@ -224,7 +259,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\03-install-sysmon.ps1
 
 ## 🧠 Skill yang Didemonstrasikan
 
-`SIEM Deployment` · `Wazuh / XDR` · `Linux Administration (Ubuntu Server)` · `LVM & Storage Troubleshooting` · `Firewall Hardening (UFW)` · `Windows Event Telemetry` · `Sysmon Configuration` · `Log Pipeline & Agent Management` · `Incident Documentation` · `MITRE ATT&CK Mapping`
+`SIEM Deployment` · `Wazuh / XDR` · `Detection Engineering` · `MITRE ATT&CK Mapping` · `PCRE2 Rule Writing` · `Linux Administration (Ubuntu Server)` · `LVM & Storage Troubleshooting` · `Firewall Hardening (UFW)` · `Windows Event Telemetry` · `Sysmon Configuration` · `File Integrity Monitoring` · `Log Pipeline & Agent Management` · `Incident Documentation`
 
 ---
 

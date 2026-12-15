@@ -23,6 +23,9 @@ desktop.ini
 *.bak
 ~$*
 
+# ---- Sumber mentah yang belum diredaksi (berisi IP asli) ----
+/Part 2/
+
 # ---- Log (kecuali contoh di docs) ----
 *.log
 !docs/**/*.log
