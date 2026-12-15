@@ -230,7 +230,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\03-install-sysmon.ps1
 
 ## ⚖️ Disclaimer
 
-Seluruh aktivitas dilakukan pada lab pribadi yang terisolasi, menggunakan aset milik sendiri, untuk tujuan pembelajaran. IP address, hostname, dan kredensial yang tampil pada capture adalah milik lingkungan lab dan **tidak dapat digunakan di luar lab**. Jangan menguji teknik pada sistem tanpa izin tertulis.
+Disclaimer: All activities documented in this project were conducted strictly within an isolated, self-hosted lab environment using personally owned assets solely for educational and research purposes. All IP addresses, hostnames, and credentials visible in the screenshots belong exclusively to this internal lab and are neither valid nor applicable outside of this environment. Never test or execute these techniques on any system or network without explicit written authorization.
 
 ## 📄 Lisensi
 
