@@ -112,7 +112,8 @@ Legenda: garis **tebal** = sudah diimplementasikan & terverifikasi · garis **pu
 │   ├── 00-install-wazuh-server.sh
 │   ├── 01-hardening-ufw.sh
 │   ├── 02-enroll-windows-agent.ps1
-│   └── 03-install-sysmon.ps1
+│   ├── 03-install-sysmon.ps1
+│   └── 04-ssh-failed-login-test.ps1  # uji 100204/100205 (gerbang jendela UTC)
 ├── laporan/
 │   └── laporan-implementasi.md   # Format siap Word
 ├── images/                       # 34 bukti capture + 2 diagram referensi

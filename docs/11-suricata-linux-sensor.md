@@ -237,7 +237,7 @@ Hasil di dashboard (agent `suricata`, 325 hits pada rentang capture):
 
 ![Alert brute force sshd](../images/34-brute-force-sshd-alerts.png)
 
-**Interpretasi jujur.** Ini membuktikan telemetri kegagalan login Linux sampai ke manager dan ruleset bawaan **mengenali pola brute force** (`5763` + `5551`, keduanya level 10). Namun rule **kustom** `100204`/`100205` **tidak** menyala pada uji ini: tes dilakukan pukul 09:00 UTC, di luar jendela `<time>18:00 - 07:59</time>` versi manager (UTC). Mengulang 5–8 attempt yang sama pada pukul 01:00–14:59 WIB akan menguji gate kustom tersebut secara sah — tanpa mengubah rule apa pun.
+**Interpretasi jujur.** Ini membuktikan telemetri kegagalan login Linux sampai ke manager dan ruleset bawaan **mengenali pola brute force** (`5763` + `5551`, keduanya level 10). Namun rule **kustom** `100204`/`100205` **tidak** menyala pada uji ini: tes dilakukan pukul 09:00 UTC, di luar jendela `<time>18:00 - 07:59</time>` versi manager (UTC). Mengulang 5–8 attempt yang sama pada pukul 01:00–14:59 WIB akan menguji gate kustom tersebut secara sah — tanpa mengubah rule apa pun. Pengulangan terjadwalnya tersedia di [`scripts/04-ssh-failed-login-test.ps1`](../scripts/04-ssh-failed-login-test.ps1) (dijaga gerbang jendela UTC di dalam script; terdaftar berjalan pukul 01:05 WIB).
 
 ---
 
