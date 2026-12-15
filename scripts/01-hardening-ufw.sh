@@ -5,7 +5,7 @@
 #
 # Pemakaian:
 #   sudo bash 01-hardening-ufw.sh                 # buka ke semua sumber (lab)
-#   sudo bash 01-hardening-ufw.sh 192.168.2.0/24  # batasi ke subnet lab (disarankan)
+#   sudo bash 01-hardening-ufw.sh SUBNET-MANAGER  # batasi ke subnet lab (disarankan)
 # ==============================================================================
 set -euo pipefail
 

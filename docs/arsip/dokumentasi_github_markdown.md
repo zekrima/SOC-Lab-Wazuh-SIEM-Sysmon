@@ -38,7 +38,7 @@ Dokumentasi lengkap pembangunan *Home Lab Security Operations Center (SOC)* berb
 
 | Hostname / Node | Sistem Operasi | Peran di Lab | Stack & Konfigurasi Utama |
 | :--- | :--- | :--- | :--- |
-| **`endpointserver`** (`192.168.2.145`) | Ubuntu Server 24.04 LTS | **Central SIEM & XDR** | Wazuh All-in-One `v4.14.11` (Manager, Indexer, Filebeat, Dashboard), LVM 48 GB, UFW Hardened |
+| **`endpointserver`** (`SIEM-IP`) | Ubuntu Server 24.04 LTS | **Central SIEM & XDR** | Wazuh All-in-One `v4.14.11` (Manager, Indexer, Filebeat, Dashboard), LVM 48 GB, UFW Hardened |
 | **`Windows_sysmon`** | Windows 11 | **Endpoint Victim** | Wazuh Agent `v4.14.11`, Sysmon64 (`SwiftOnSecurity` config), PowerShell Operational Logs |
 | **`ubuntu-suricata`** | Ubuntu Server LTS | **Network Guard (IDS)** | Wazuh Agent `v4.14.11`, Suricata IDS (`Emerging Threats`), `/var/log/suricata/eve.json` |
 | **Host CLI** | Host OS | **Autonomous Red Team** | **OpenCode CLI** untuk simulasi serangan terarah berbasis MITRE ATT&CK |
@@ -83,7 +83,7 @@ Dokumentasi lengkap pembangunan *Home Lab Security Operations Center (SOC)* berb
      * `1515/tcp` — Pendaftaran (*enrollment*) agent baru
 2. **Penggantian Password Default & Pembersihan Kredensial:**
    * Mengubah password bawaan user `admin` menggunakan `wazuh-passwords-tool.sh` sesuai validasi karakter simbol yang didukung skrip (`.*+?-`).
-   * Memverifikasi akses login ke `https://192.168.2.145` dan menghapus berkas arsip password polos `wazuh-install-files.tar`.
+   * Memverifikasi akses login ke `https://SIEM-IP` dan menghapus berkas arsip password polos `wazuh-install-files.tar`.
 
 📸 **Capture Akses Wazuh Dashboard:**
 ![Wazuh Dashboard Login](images/03-wazuh-dashboard.png)
@@ -105,9 +105,9 @@ Dokumentasi lengkap pembangunan *Home Lab Security Operations Center (SOC)* berb
 1. **Instalasi Sysmon64:**
    * Mengunduh Sysmon dan profil deteksi komunitas **SwiftOnSecurity** (`sysmonconfig-export.xml`) ke `C:\Sysmon`, lalu memasangnya via `Sysmon64.exe -accepteula -i sysmonconfig.xml`.
 2. **Instalasi & Troubleshooting Wazuh Agent Windows 11:**
-   * Memasang `wazuh-agent-4.14.11-1.msi` menuju Manager `192.168.2.145` dengan nama agent `Windows_sysmon` dan grup `windows-endpoints`.
+   * Memasang `wazuh-agent-4.14.11-1.msi` menuju Manager `SIEM-IP` dengan nama agent `Windows_sysmon` dan grup `windows-endpoints`.
    * Mengatasi kendala layanan `WazuhSvc` yang gagal berjalan (`NET HELPMSG 3534` & `ERROR: (1226): Error reading XML file 'ossec.conf': (line 0)`) dengan menulis ulang `ossec.conf` berformat ASCII bersih tanpa karakter BOM melalui PowerShell Administrator.
-   * Melakukan pendaftaran kunci autentikasi secara eksplisit menggunakan `agent-auth.exe -f -m 192.168.2.145 -A Windows_sysmon -G windows-endpoints` dan menyalakan `WazuhSvc` hingga berstatus **Running** serta tampil **Active** di Wazuh Dashboard.
+   * Melakukan pendaftaran kunci autentikasi secara eksplisit menggunakan `agent-auth.exe -f -m SIEM-IP -A Windows_sysmon -G windows-endpoints` dan menyalakan `WazuhSvc` hingga berstatus **Running** serta tampil **Active** di Wazuh Dashboard.
 
 📸 **Capture Sysmon & Agent `Windows_sysmon` Active:**
 ![Windows 11 Sysmon & Wazuh Agent Active](images/05-windows-sysmon-active.png)

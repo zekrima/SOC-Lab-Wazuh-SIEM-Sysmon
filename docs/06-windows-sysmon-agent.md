@@ -39,7 +39,7 @@ Profil SwiftOnSecurity dipilih karena:
 
 ```powershell
 msiexec.exe /i wazuh-agent-4.14.11-1.msi /q `
-  WAZUH_MANAGER="192.168.2.145" `
+  WAZUH_MANAGER="SIEM-IP" `
   WAZUH_AGENT_NAME="Windows_sysmon" `
   WAZUH_AGENT_GROUP="windows-endpoints"
 ```
@@ -68,7 +68,7 @@ $conf = @'
 <ossec_config>
   <client>
     <server>
-      <address>192.168.2.145</address>
+      <address>SIEM-IP</address>
       <port>1514</port>
       <protocol>tcp</protocol>
     </server>
@@ -101,7 +101,7 @@ Set-Content -Path 'C:\Program Files (x86)\ossec-agent\ossec.conf' `
 
 ```powershell
 & "C:\Program Files (x86)\ossec-agent\agent-auth.exe" `
-  -f -m 192.168.2.145 -A Windows_sysmon -G windows-endpoints
+  -f -m SIEM-IP -A Windows_sysmon -G windows-endpoints
 
 Start-Service WazuhSvc
 Get-Service WazuhSvc

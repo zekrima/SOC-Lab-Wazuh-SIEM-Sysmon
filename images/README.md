@@ -34,4 +34,4 @@ Semua screenshot diambil pada 15 Desember 2026 dari lingkungan lab. Nama file me
 - Capture `18`–`20` berasal dari Phase 2 (custom detection rules) dan diambil pada 15 Desember 2026 pukul 13:36–13:43.
 - Capture `21`–`23` diambil setelah pengujian dari sisi endpoint pada 15 Desember 2026 pukul 14:17–14:19 (rule `100201` menyala 14:15:45 WIB).
 - Capture belum tersedia untuk: `df -h` setelah resize LVM, `agent_groups -l`, `verify-agent-conf`, status Sysmon64. Daftar lengkap ada di [09 · Evidence Matrix](../docs/09-evidence-matrix.md).
-- Seluruh IP adalah alamat privat lab (`192.168.x.x`).
+- Seluruh IP sudah disamarkan: `SIEM-IP` (manager) dan `AGENT-IP` (endpoint). Capture `14`, `15`, dan `17` diredaksi pada address bar dan kolom `IP address`.

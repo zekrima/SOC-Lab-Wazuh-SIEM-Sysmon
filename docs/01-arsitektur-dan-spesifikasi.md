@@ -57,12 +57,12 @@ Dokumen ini menjelaskan desain, pembagian peran node, alur data, dan batasan lin
 | Item | Nilai |
 | :--- | :--- |
 | OS | Ubuntu Server 24.04 LTS |
-| IP | `192.168.2.145` |
+| IP | `SIEM-IP` |
 | vCPU / RAM | 4 vCPU / 8 GB (terbaca `7.8Gi` total, swap `4.0Gi`) |
 | Disk | 50 GB virtual, root LVM **48 GB** setelah perbaikan |
 | Wazuh | 4.14.11 All-in-One (Indexer, Manager, Filebeat, Dashboard) |
 | Firewall | UFW aktif — 22/tcp, 123/udp, 443/tcp, 1514/tcp, 1515/tcp |
-| Dashboard | `https://192.168.2.145` (sertifikat self-signed) |
+| Dashboard | `https://SIEM-IP` (sertifikat self-signed) |
 
 Komponen Wazuh:
 
@@ -76,7 +76,7 @@ Komponen Wazuh:
 | Item | Nilai |
 | :--- | :--- |
 | OS | Windows 11 Home Single Language `10.0.26300` |
-| IP | `192.168.3.119` (segmen berbeda dari manager — lihat catatan §5) |
+| IP | `AGENT-IP` (segmen berbeda dari manager — lihat catatan §5) |
 | Agent | Wazuh Agent 4.14.11, terdaftar sebagai `ThinkBook` (ID `001`) |
 | Telemetri | Sysmon64 + `Microsoft-Windows-PowerShell/Operational` |
 | Status | `active`, last keep alive tercatat di dashboard |
@@ -116,8 +116,10 @@ sequenceDiagram
 
 ## 5. Catatan Jaringan
 
-- Manager berada di `192.168.2.0/24`, agent Windows di `192.168.3.0/24`. Ini konsekuensi dari mode jaringan VM (NAT/bridged berbeda) dan tetap valid selama agent dapat menjangkau `1514/tcp` manager.
+- Manager berada di `SUBNET-MANAGER`, agent Windows di `SUBNET-ENDPOINT`. Ini konsekuensi dari mode jaringan VM (NAT/bridged berbeda) dan tetap valid selama agent dapat menjangkau `1514/tcp` manager.
 - Untuk lab yang lebih bersih, disarankan menempatkan seluruh node pada satu segmen host-only (mis. `192.168.56.0/24`) agar rule firewall bisa dibatasi per-subnet.
+
+> **Redaksi alamat.** `SIEM-IP`, `AGENT-IP`, `SUBNET-MANAGER`, dan `SUBNET-ENDPOINT` adalah placeholder. Alamat asli laboratorium diganti agar repositori tetap aman dibagikan; capture yang menampilkannya ([`14`](../images/14-dashboard-overview.png), [`15`](../images/15-dashboard-menu.png), [`17`](../images/17-agent-windows-active.png)) sudah diredaksi.
 
 ---
 

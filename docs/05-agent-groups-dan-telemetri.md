@@ -88,7 +88,7 @@ Jika ada kesalahan XML, tool akan menunjuk file dan barisnya — selalu jalankan
 Saat enrollment, tentukan grup:
 
 ```powershell
-agent-auth.exe -m 192.168.2.145 -A Windows_sysmon -G windows-endpoints
+agent-auth.exe -m SIEM-IP -A Windows_sysmon -G windows-endpoints
 ```
 
 Atau pindahkan agent yang sudah terdaftar:

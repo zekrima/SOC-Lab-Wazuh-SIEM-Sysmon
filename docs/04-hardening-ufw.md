@@ -109,7 +109,7 @@ rm -f ~/wazuh-install-files.tar
 
 ```bash
 sudo ufw status verbose
-curl -k -I https://192.168.2.145
+curl -k -I https://SIEM-IP
 sudo systemctl is-active wazuh-indexer wazuh-manager wazuh-dashboard
 ```
 
@@ -126,12 +126,12 @@ Rule di atas masih `ALLOW IN Anywhere`. Untuk lab yang lebih ketat:
 ```bash
 # Batasi port agent hanya ke subnet lab
 sudo ufw delete allow 1514/tcp
-sudo ufw allow from 192.168.2.0/24 to any port 1514 proto tcp
-sudo ufw allow from 192.168.2.0/24 to any port 1515 proto tcp
+sudo ufw allow from SUBNET-MANAGER to any port 1514 proto tcp
+sudo ufw allow from SUBNET-MANAGER to any port 1515 proto tcp
 
 # Batasi SSH ke host admin saja
 sudo ufw delete allow 22/tcp
-sudo ufw allow from 192.168.2.10 to any port 22 proto tcp
+sudo ufw allow from ADMIN-HOST-IP to any port 22 proto tcp
 ```
 
 Tambahan yang belum diterapkan pada Phase 1:

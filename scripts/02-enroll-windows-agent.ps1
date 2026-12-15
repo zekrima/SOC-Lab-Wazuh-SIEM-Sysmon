@@ -21,7 +21,7 @@
     Path ke wazuh-agent-4.14.11-1.msi. Jika kosong, hanya konfigurasi + registrasi.
 
 .EXAMPLE
-    .\02-enroll-windows-agent.ps1 -Manager 192.168.2.145 -AgentName Windows_sysmon
+    .\02-enroll-windows-agent.ps1 -Manager SIEM-IP -AgentName Windows_sysmon
 #>
 [CmdletBinding()]
 param(

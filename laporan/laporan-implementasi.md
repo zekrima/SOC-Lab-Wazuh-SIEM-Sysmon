@@ -55,8 +55,8 @@ Fokus Phase 1 adalah membangun fondasi yang benar: server SIEM yang stabil, fire
 
 | Nama Host | Sistem Operasi | Alamat IP | Peran & Layanan Utama |
 | :--- | :--- | :--- | :--- |
-| **endpointserver** | Ubuntu Server 24.04 LTS | `192.168.2.145` | Wazuh Manager, Indexer, Filebeat, Dashboard; LVM 48 GB; UFW |
-| **Windows_sysmon** | Windows 11 Home 26300 | `192.168.3.119` | Wazuh Agent 4.14.11, Sysmon64 (SwiftOnSecurity), PowerShell Operational |
+| **endpointserver** | Ubuntu Server 24.04 LTS | `SIEM-IP` | Wazuh Manager, Indexer, Filebeat, Dashboard; LVM 48 GB; UFW |
+| **Windows_sysmon** | Windows 11 Home 26300 | `AGENT-IP` | Wazuh Agent 4.14.11, Sysmon64 (SwiftOnSecurity), PowerShell Operational |
 | **ubuntu-suricata** | Ubuntu Server LTS | *rencana* | Suricata IDS + agent (Phase 2) |
 | **Host CLI** | Host OS | — | OpenCode AI CLI sebagai red team otomatis (Phase 3) |
 
@@ -183,7 +183,7 @@ Tujuannya memastikan event process creation (Sysmon ID 1) dan script block loggi
 
 ```powershell
 msiexec.exe /i wazuh-agent-4.14.11-1.msi /q `
-  WAZUH_MANAGER="192.168.2.145" `
+  WAZUH_MANAGER="SIEM-IP" `
   WAZUH_AGENT_NAME="Windows_sysmon" `
   WAZUH_AGENT_GROUP="windows-endpoints"
 ```
@@ -197,7 +197,7 @@ ERROR: (1226): Error reading XML file 'ossec.conf': (line 0)
 Penyebabnya adalah `ossec.conf` kosong/ter-encode UTF-16 BOM. Perbaikan: menulis ulang konfigurasi dengan `Set-Content -Encoding ascii`, lalu registrasi ulang:
 
 ```powershell
-& "C:\Program Files (x86)\ossec-agent\agent-auth.exe" -f -m 192.168.2.145 -A Windows_sysmon -G windows-endpoints
+& "C:\Program Files (x86)\ossec-agent\agent-auth.exe" -f -m SIEM-IP -A Windows_sysmon -G windows-endpoints
 Start-Service WazuhSvc
 ```
 

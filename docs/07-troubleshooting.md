@@ -84,7 +84,7 @@ ERROR: (1226): Error reading XML file 'ossec.conf': (line 0)
 
 ```powershell
 Set-Content -Path 'C:\Program Files (x86)\ossec-agent\ossec.conf' -Value $conf -Encoding ascii
-& "C:\Program Files (x86)\ossec-agent\agent-auth.exe" -f -m 192.168.2.145 -A Windows_sysmon -G windows-endpoints
+& "C:\Program Files (x86)\ossec-agent\agent-auth.exe" -f -m SIEM-IP -A Windows_sysmon -G windows-endpoints
 Start-Service WazuhSvc
 ```
 

@@ -95,7 +95,7 @@ Setelah capture ditambahkan, ubah status ⚠️ menjadi ✅ di tabel ini dan di 
 ## Catatan Keamanan Repositori
 
 - Tidak ada password, kunci privat, atau `client.keys` yang disertakan.
-- IP pada capture adalah IP privat lab (`192.168.x.x`) dan tidak dapat dijangkau dari internet.
+- IP pada dokumen diganti placeholder (`SIEM-IP`, `AGENT-IP`, `SUBNET-*`); capture yang menampilkannya sudah diredaksi.
 - Sertifikat dan kredensial Wazuh **tidak** di-commit. Jika ingin membagikan konfigurasi, gunakan placeholder.
 - Sebelum push, jalankan pemeriksaan:
 

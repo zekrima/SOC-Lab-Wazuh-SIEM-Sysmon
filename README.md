@@ -56,7 +56,7 @@ flowchart TB
     end
 
     subgraph SIEM["🔵 Central SIEM & XDR — Phase 1 (done)"]
-        MGR["endpointserver · 192.168.2.145<br/>Ubuntu Server 24.04 LTS<br/>Wazuh 4.14.11 All-in-One"]
+        MGR["endpointserver · SIEM-IP<br/>Ubuntu Server 24.04 LTS<br/>Wazuh 4.14.11 All-in-One"]
     end
 
     AI -.->|"simulasi serangan"| END
@@ -71,10 +71,12 @@ Legenda: garis **tebal** = sudah diimplementasikan & terverifikasi · garis **pu
 
 | Node | OS | Peran | Stack | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **`endpointserver`**<br/>`192.168.2.145` | Ubuntu Server 24.04 LTS | Central SIEM & XDR | Wazuh 4.14.11 All-in-One, LVM 48 GB, UFW | ✅ Live |
-| **`Windows_sysmon`**<br/>`192.168.3.119` | Windows 11 Home 26300 | Endpoint victim | Sysmon64 (SwiftOnSecurity), Wazuh Agent 4.14.11 | ✅ Active |
+| **`endpointserver`**<br/>`SIEM-IP` | Ubuntu Server 24.04 LTS | Central SIEM & XDR | Wazuh 4.14.11 All-in-One, LVM 48 GB, UFW | ✅ Live |
+| **`Windows_sysmon`**<br/>`AGENT-IP` | Windows 11 Home 26300 | Endpoint victim | Sysmon64 (SwiftOnSecurity), Wazuh Agent 4.14.11 | ✅ Active |
 | **`ubuntu-suricata`** | Ubuntu Server LTS | Network IDS | Suricata + Emerging Threats, Wazuh Agent | ⏳ Phase 2 |
 | **Host CLI** | Host OS | Autonomous red team | OpenCode AI CLI | ⏳ Phase 3 |
+
+> `SIEM-IP` dan `AGENT-IP` adalah placeholder — alamat IP asli sudah disamarkan di seluruh dokumen dan pada capture yang menampilkannya.
 
 > Topologi mengacu pada pola *"$0 SOC Lab — 4 VM, one laptop"* ([referensi](images/reference/referensi-diagram-soc-lab.jpeg)) yang dimodifikasi: VM Kali Linux digantikan OpenCode AI CLI untuk menghemat ±2 CPU / 4 GB RAM.
 
@@ -177,7 +179,7 @@ sudo ufw reload && sudo ufw status numbered
 
 ![Agent Windows aktif](images/17-agent-windows-active.png)
 
-Agent `ThinkBook` (Windows 11) terdaftar dan **active**, mengirim event ke manager `192.168.2.145`. Dashboard mendeteksi taktik **Defense Evasion** pada 24 jam pertama — tanda pertama bahwa telemetri endpoint benar-benar sampai dan dianalisis oleh manager.
+Agent `ThinkBook` (Windows 11) terdaftar dan **active**, mengirim event ke manager `SIEM-IP`. Dashboard mendeteksi taktik **Defense Evasion** pada 24 jam pertama — tanda pertama bahwa telemetri endpoint benar-benar sampai dan dianalisis oleh manager.
 
 ---
 
@@ -278,7 +280,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\03-install-sysmon.ps1
 
 ## ⚖️ Disclaimer
 
-Disclaimer: All activities documented in this project were conducted strictly within an isolated, self-hosted lab environment using personally owned assets solely for educational and research purposes. All IP addresses, hostnames, and credentials visible in the screenshots belong exclusively to this internal lab and are neither valid nor applicable outside of this environment. Never test or execute these techniques on any system or network without explicit written authorization.
+Disclaimer: All activities documented in this project were conducted strictly within an isolated, self-hosted lab environment using personally owned assets solely for educational and research purposes. All IP addresses, hostnames, and credentials visible in the screenshots belong exclusively to this internal lab and are neither valid nor applicable outside of this environment. **IP addresses have been masked** — `SIEM-IP` and `AGENT-IP` are placeholders, and the captures that showed them were redacted. Never test or execute these techniques on any system or network without explicit written authorization.
 
 ## 📄 Lisensi
 

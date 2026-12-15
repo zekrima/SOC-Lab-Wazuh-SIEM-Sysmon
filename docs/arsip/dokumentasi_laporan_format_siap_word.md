@@ -15,10 +15,10 @@ Proyek ini membangun infrastruktur *Security Operations Center (SOC)* skala labo
 
 | Nama Host / Node | Sistem Operasi | Alamat IP / Segmen | Peran & Layanan Utama |
 | :--- | :--- | :--- | :--- |
-| **endpointserver** | Ubuntu Server 24.04 LTS | `192.168.2.145` | **Central SIEM & XDR:** Wazuh Manager, Indexer, Filebeat, Dashboard (`v4.14.11`), Storage LVM 48 GB |
-| **Windows_sysmon** | Windows 11 | `192.168.2.0/24` | **Endpoint Victim:** Wazuh Agent (`v4.14.11`), Sysmon64 (`SwiftOnSecurity`), PowerShell Operational Logs |
-| **ubuntu-suricata** | Ubuntu Server LTS | `192.168.2.0/24` | **Network Guard (IDS):** Wazuh Agent (`v4.14.11`), Suricata IDS (`Emerging Threats`), `/var/log/suricata/eve.json` |
-| **Host Attacker** | Host OS (CLI) | `192.168.2.0/24` | **Autonomous Red Team:** OpenCode AI CLI untuk orkestrasi skenario serangan terkendali |
+| **endpointserver** | Ubuntu Server 24.04 LTS | `SIEM-IP` | **Central SIEM & XDR:** Wazuh Manager, Indexer, Filebeat, Dashboard (`v4.14.11`), Storage LVM 48 GB |
+| **Windows_sysmon** | Windows 11 | `SUBNET-MANAGER` | **Endpoint Victim:** Wazuh Agent (`v4.14.11`), Sysmon64 (`SwiftOnSecurity`), PowerShell Operational Logs |
+| **ubuntu-suricata** | Ubuntu Server LTS | `SUBNET-MANAGER` | **Network Guard (IDS):** Wazuh Agent (`v4.14.11`), Suricata IDS (`Emerging Threats`), `/var/log/suricata/eve.json` |
+| **Host Attacker** | Host OS (CLI) | `SUBNET-MANAGER` | **Autonomous Red Team:** OpenCode AI CLI untuk orkestrasi skenario serangan terkendali |
 
 ---
 
@@ -47,7 +47,7 @@ Proyek ini membangun infrastruktur *Security Operations Center (SOC)* skala labo
 #### Tahap 3: Konfigurasi Firewall (UFW) & Hardening Keamanan
 1. **Pembukaan Port Komunikasi SIEM:** Mengizinkan akses port esensial pada UFW (`sudo ufw allow 443/tcp`, `1514/tcp`, `1515/tcp`) dan memuat ulang kebijakan firewall (`sudo ufw reload`).
 2. **Pengubahan Kredensial Admin:** Mengganti password default user `admin` menggunakan `wazuh-passwords-tool.sh` dengan kombinasi huruf besar, huruf kecil, angka, dan simbol yang diizinkan oleh validasi skrip (`.*+?-`).
-3. **Pembersihan File Sensitif:** Memverifikasi keberhasilan login ke `https://192.168.2.145` dan menghapus berkas arsip kredensial mentah `wazuh-install-files.tar`.
+3. **Pembersihan File Sensitif:** Memverifikasi keberhasilan login ke `https://SIEM-IP` dan menghapus berkas arsip kredensial mentah `wazuh-install-files.tar`.
 
 > **[TEMPELKAN CAPTURE 3: Halaman utama Wazuh Dashboard setelah berhasil login]**
 
@@ -64,9 +64,9 @@ Proyek ini membangun infrastruktur *Security Operations Center (SOC)* skala labo
 #### Tahap 5: Instrumentasi Endpoint Victim — Windows 11 & Sysmon (`Windows_sysmon`)
 1. **Pemasangan Sysmon64:** Mengunduh Sysmon dan profil deteksi **SwiftOnSecurity** (`sysmonconfig-export.xml`), kemudian memasang layanan Sysmon (`Sysmon64.exe -accepteula -i sysmonconfig.xml`).
 2. **Pemasangan & Perbaikan Wazuh Agent:**
-   * Memasang `wazuh-agent-4.14.11-1.msi` yang diarahkan ke `192.168.2.145` dalam grup `windows-endpoints`.
+   * Memasang `wazuh-agent-4.14.11-1.msi` yang diarahkan ke `SIEM-IP` dalam grup `windows-endpoints`.
    * Memperbaiki error pembacaan konfigurasi XML (`ERROR: (1226): Error reading XML file 'ossec.conf': (line 0)`) dengan menulis ulang `ossec.conf` menggunakan encoding ASCII bersih tanpa karakter BOM.
-   * Mendaftarkan kunci enkripsi secara eksplisit via `agent-auth.exe -f -m 192.168.2.145 -A Windows_sysmon -G windows-endpoints` dan menjalankan layanan `WazuhSvc`.
+   * Mendaftarkan kunci enkripsi secara eksplisit via `agent-auth.exe -f -m SIEM-IP -A Windows_sysmon -G windows-endpoints` dan menjalankan layanan `WazuhSvc`.
 3. **Hasil Verifikasi:** Layanan `WazuhSvc` berjalan stabil (`Running`) dan agent `Windows_sysmon` terbaca berstatus **Active** di Wazuh Dashboard.
 
 > **[TEMPELKAN CAPTURE 5: Status agent Windows_sysmon Active di Wazuh Dashboard]**

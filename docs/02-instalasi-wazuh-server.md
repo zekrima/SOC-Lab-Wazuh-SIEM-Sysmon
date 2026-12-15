@@ -135,7 +135,7 @@ sudo systemctl status wazuh-indexer wazuh-manager wazuh-dashboard --no-pager
 ## 7. Akses Dashboard
 
 ```text
-https://192.168.2.145
+https://SIEM-IP
 ```
 
 User default: `admin` (password dibuat otomatis oleh installer, tersimpan di `wazuh-install-files.tar` — **wajib dirotasi**, lihat [04 · Hardening UFW](04-hardening-ufw.md)).
