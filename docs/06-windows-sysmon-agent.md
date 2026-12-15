@@ -1,10 +1,10 @@
-# 06 · Instrumentasi Endpoint: Windows 11 + Sysmon + Wazuh Agent
+# 06 · Endpoint Instrumentation: Windows 11 + Sysmon + Wazuh Agent
 
-Endpoint victim adalah sumber sinyal paling kaya di lab ini. Dokumen ini mencakup pemasangan Sysmon, pemasangan agent, dan perbaikan kegagalan yang paling sering terjadi pada Windows.
+The victim endpoint is the richest source of signals in this lab. This document covers Sysmon installation, agent installation, and fixes for the most common failures on Windows.
 
 ---
 
-## 1. Pemasangan Sysmon64
+## 1. Installing Sysmon64
 
 ```powershell
 # Siapkan direktori kerja
@@ -19,7 +19,7 @@ Set-Location C:\Sysmon
 .\Sysmon64.exe -accepteula -i .\sysmonconfig.xml
 ```
 
-Verifikasi:
+Verification:
 
 ```powershell
 Get-Service Sysmon64
@@ -27,15 +27,15 @@ Get-WinEvent -LogName "Microsoft-Windows-Sysmon/Operational" -MaxEvents 5 |
   Select-Object TimeCreated, Id, Message
 ```
 
-Profil SwiftOnSecurity dipilih karena:
+The SwiftOnSecurity profile was selected because it:
 
-- Sudah memetakan event penting (process create, network, image load) dengan noise yang wajar.
-- Menyertakan filter untuk proses bawaan Windows yang tidak relevan.
-- Menjadi baseline umum di komunitas blue team sehingga hasil deteksi mudah dibandingkan.
+- Maps important events (process creation, network activity, and image loading) with a reasonable level of noise.
+- Includes filters for irrelevant built-in Windows processes.
+- Is a common baseline in the blue team community, making detection results easy to compare.
 
 ---
 
-## 2. Pemasangan Wazuh Agent
+## 2. Installing the Wazuh Agent
 
 ```powershell
 msiexec.exe /i wazuh-agent-4.14.11-1.msi /q `
@@ -44,24 +44,24 @@ msiexec.exe /i wazuh-agent-4.14.11-1.msi /q `
   WAZUH_AGENT_GROUP="windows-endpoints"
 ```
 
-Atau instalasi interaktif (GUI) lalu lanjut ke langkah registrasi manual di bawah.
+Alternatively, use the interactive (GUI) installation and then continue with the manual registration steps below.
 
 ---
 
-## 3. Kegagalan Umum: `ossec.conf` Rusak
+## 3. Common Failure: Corrupt `ossec.conf`
 
-Gejala:
+Symptoms:
 
 ```text
 NET HELPMSG 3534
 ERROR: (1226): Error reading XML file 'ossec.conf': (line 0)
 ```
 
-`WazuhSvc` berhenti segera setelah start.
+`WazuhSvc` stops immediately after starting.
 
-**Penyebab:** `ossec.conf` kosong, terpotong, atau tersimpan dengan **UTF-16 BOM** — parser XML agent membacanya sebagai karakter tak valid pada byte pertama sehingga dilaporkan sebagai `line 0`.
+**Cause:** `ossec.conf` is empty, truncated, or saved with a **UTF-16 BOM**. The agent XML parser reads it as an invalid character in the first byte, so it is reported as `line 0`.
 
-**Perbaikan** — tulis ulang konfigurasi sebagai ASCII murni:
+**Fix** — rewrite the configuration as plain ASCII:
 
 ```powershell
 $conf = @'
@@ -93,11 +93,11 @@ Set-Content -Path 'C:\Program Files (x86)\ossec-agent\ossec.conf' `
   -Value $conf -Encoding ascii
 ```
 
-> Kunci: `-Encoding ascii`. Menggunakan `Out-File` default (UTF-16LE) akan mengulang masalah yang sama.
+> Key point: `-Encoding ascii`. Using the built-in `Out-File` (UTF-16LE) will reproduce the same problem.
 
 ---
 
-## 4. Registrasi Ulang Agent
+## 4. Re-registering the Agent
 
 ```powershell
 & "C:\Program Files (x86)\ossec-agent\agent-auth.exe" `
@@ -107,56 +107,56 @@ Start-Service WazuhSvc
 Get-Service WazuhSvc
 ```
 
-Parameter:
+Parameters:
 
-| Flag | Arti |
+| Flag | Meaning |
 | :--- | :--- |
-| `-f` | Paksa registrasi ulang meski `client.keys` sudah ada |
-| `-m` | Alamat manager |
-| `-A` | Nama agent |
-| `-G` | Grup agent |
+| `-f` | Force re-registration even if `client.keys` already exists |
+| `-m` | Manager address |
+| `-A` | Agent name |
+| `-G` | Agent group |
 
-Verifikasi dari sisi manager:
+Verification from the manager:
 
 ```bash
 sudo /var/ossec/bin/agent_control -l
 ```
 
-Keluaran yang diharapkan: agent berstatus **Active**.
+Expected output: the agent status is **Active**.
 
 ---
 
-## 5. Verifikasi End-to-End
+## 5. End-to-End Verification
 
-| Lapisan | Perintah / Lokasi | Hasil |
+| Layer | Command / Location | Result |
 | :--- | :--- | :--- |
-| Sysmon menulis event | `Get-WinEvent -LogName "Microsoft-Windows-Sysmon/Operational"` | Event muncul |
-| Agent berjalan | `Get-Service WazuhSvc` | `Running` |
-| Agent terdaftar | `agent_control -l` di manager | `Active` |
-| Dashboard | Agents management | Agent `001` aktif |
+| Sysmon writes events | `Get-WinEvent -LogName "Microsoft-Windows-Sysmon/Operational"` | Events appear |
+| Agent is running | `Get-Service WazuhSvc` | `Running` |
+| Agent is registered | `agent_control -l` on the manager | `Active` |
+| Dashboard | Agents management | Agent `001` is active |
 
-![Agent Windows aktif di dashboard](../images/17-agent-windows-active.png)
+![Windows agent active in the dashboard](../images/17-agent-windows-active.png)
 
-Dashboard menampilkan:
+The dashboard shows:
 
 - Agent `001` · `active` · Windows 11 `10.0.26300`
 - Top MITRE tactic: **Defense Evasion**
-- Compliance PCI DSS `10.6.1`, `10.6.2`
+- PCI DSS compliance `10.6.1`, `10.6.2`
 
-Itu bukti bahwa rantai **Sysmon → Agent → Manager → Indexer → Dashboard** bekerja, bukan hanya service yang menyala.
+This proves that the **Sysmon → Agent → Manager → Indexer → Dashboard** chain works, not merely that the services started.
 
 ---
 
-## 6. Catatan Identitas Agent
+## 6. Agent Identity Note
 
-Capture menunjukkan agent terdaftar dengan nama **`ThinkBook`** dan grup **`default`**, bukan `Windows_sysmon` / `windows-endpoints`.
+The screenshot shows the agent registered with the name **`ThinkBook`** and group **`default`**, not `Windows_sysmon` / `windows-endpoints`.
 
-Dua kemungkinan:
+Two possibilities:
 
-1. Agent didaftarkan lewat GUI installer (nama diambil dari hostname) dan registrasi `agent-auth -A ... -G ...` belum dijalankan ulang.
-2. Registrasi manual berhasil membuat entri baru, tetapi dashboard yang dibuka menampilkan entri lama.
+1. The agent was registered through the GUI installer (the name was taken from the hostname), and the `agent-auth -A ... -G ...` registration has not been run again.
+2. Manual registration created a new entry, but the dashboard that was opened shows the old entry.
 
-Langkah penyelesaian:
+Resolution steps:
 
 ```bash
 # di manager
@@ -169,15 +169,15 @@ sudo /var/ossec/bin/agent_groups -s -i 001
 Restart-Service WazuhSvc
 ```
 
-Status ini dicatat jujur di [09 · Evidence Matrix](09-evidence-matrix.md).
+This status is recorded honestly in [09 · Evidence Matrix](09-evidence-matrix.md).
 
 ---
 
-## 7. Pelajaran
+## 7. Lessons Learned
 
-- Encoding file konfigurasi adalah penyebab kegagalan yang tidak terlihat — error `line 0` hampir selalu berarti BOM/encoding, bukan sintaks XML.
-- `-f` pada `agent-auth` diperlukan jika `client.keys` sudah ada tetapi tidak valid.
-- Nama agent, grup, dan IP adalah tiga hal berbeda; verifikasi ketiganya secara terpisah.
+- Configuration file encoding is an invisible cause of failure — a `line 0` error almost always indicates a BOM/encoding issue, not XML syntax.
+- `-f` on `agent-auth` is required if `client.keys` already exists but is invalid.
+- Agent name, group, and IP address are three different things; verify each one separately.
 
 ---
 

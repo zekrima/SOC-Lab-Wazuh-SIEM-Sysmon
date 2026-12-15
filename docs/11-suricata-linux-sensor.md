@@ -1,29 +1,29 @@
 # 11 · Suricata Network Sensor & Linux Agent (Phase 2)
 
-Sensor jaringan Linux (`suricata`, Ubuntu 24.04.5 LTS) menjalankan **Suricata 8.0.8** dengan ruleset Emerging Threats dan **Wazuh Agent 4.14.11** yang terdaftar sebagai agent `002` pada grup `linux-sensor`. Bagian ini membuktikan instalasi, konfigurasi, dan forwarding `eve.json` ke manager untuk **kedua arah** — rule `100207` (outbound) dan `100208` (inbound) sama-sama terbukti menyala.
+The Linux network sensor (`suricata`, Ubuntu 24.04.5 LTS) runs **Suricata 8.0.8** with the Emerging Threats ruleset. The same sensor runs **Wazuh Agent 4.14.11**, registered as agent `002` in the `linux-sensor` group. This section proves the sensor installation and configuration, and `eve.json` forwarding to the manager in **both directions** — rules `100207` (outbound) and `100208` (inbound) are both proven to trigger. Suricata still uses a single NIC without a mirror, so that limitation remains recorded as a known gap.
 
-> Alamat pada capture disamarkan: `SENSOR-IP` untuk sensor Linux, `AGENT-IP` untuk endpoint Windows, dan alamat link-local `fe80::…` diredaksi karena diturunkan dari MAC adapter virtual.
+> Addresses in the screenshots are masked: `SENSOR-IP` for the Linux sensor, `AGENT-IP` for the Windows endpoint, and the link-local `fe80::…` address is masked because it is derived from the virtual adapter MAC.
 
 ---
 
-## 1. Ringkasan
+## 1. Summary
 
-| Aspek | Nilai |
+| Aspect | Value |
 | :--- | :--- |
 | Hostname / user | `suricata` / `suricata` |
 | OS (dashboard) | Ubuntu 24.04.5 LTS |
-| Suricata | `8.0.8 RELEASE`, mode `SYSTEM`, engine IDS; `active (running)` sejak 07:37:13 UTC, PID 27865, ±437 MB |
-| Ruleset | 69.727 rule termuat pada `suricata-update`; **53.745 enabled** pada berkas tertulis |
-| Interface | `ens33` tunggal (+ `lo`) — lihat §3 |
-| Wazuh Agent | `4.14.11-1`, agent ID `002`, grup `linux-sensor` |
+| Suricata | `8.0.8 RELEASE`, `SYSTEM` mode, IDS engine; `active (running)` since 07:37:13 UTC, PID 27865, ±437 MB |
+| Ruleset | 69,727 rules loaded by `suricata-update`; **53,745 enabled** in the written file |
+| Interface | Single `ens33` (+ `lo`) — see §3 |
+| Wazuh Agent | `4.14.11-1`, agent ID `002`, `linux-sensor` group |
 | Dashboard | `active`, cluster node `node01` |
-| Forwarding EVE | ✅ Terbukti kedua arah — `100207` (outbound) & `100208` (inbound) menyala (§7) |
+| EVE forwarding | ✅ Proven in both directions — rules `100207` (outbound) & `100208` (inbound) triggered (§7) |
 
 ---
 
 ## 2. Ruleset — `suricata-update`
 
-Capture memperlihatkan `suricata-update` memuat file distribusi per protokol (`app-layer-events`, `decoder-events`, `dhcp-events`, `dns-events`, `files`, `http-events`, `tls-events`, dst.), lalu:
+The screenshot shows `suricata-update` loading the per-protocol distribution files (`app-layer-events`, `decoder-events`, `dhcp-events`, `dns-events`, `files`, `http-events`, `tls-events`, etc.), then:
 
 ```text
 Loaded 69727 rules.
@@ -40,14 +40,14 @@ Testing with suricata -T.
 Done.
 ```
 
-![suricata-update loaded rules](../images/24-suricata-rules-update.png)
+![suricata-update rules loaded](../images/24-suricata-rules-update.png)
 
-Dua angka yang berbeda itu normal dan **tidak boleh dicampur**:
+The two different numbers are normal and **must not be conflated**:
 
-- **69.727** = total rule yang dimuat dari sumber distribusi.
-- **53.745** = rule yang benar-benar ditulis enabled ke `/var/lib/suricata/rules/suricata.rules` setelah disable bawaan dan dependensi flowbit.
+- **69,727** = total rules loaded from the distribution source.
+- **53,745** = rules actually written in an enabled state to `/var/lib/suricata/rules/suricata.rules` after default disables and flowbit dependencies.
 
-Perintah instalasi paket (`apt install …`) dan sumber repositori Suricata 8.0.8 tidak terlihat pada capture — bagian ini hanya mendokumentasikan langkah yang benar-benar terbukti.
+The package installation command (`apt install …`) and the Suricata 8.0.8 repository source are not visible in the screenshot — this section documents only the steps that are actually proven.
 
 ---
 
@@ -59,58 +59,58 @@ lo       UNKNOWN  127.0.0.1/8 ::1/128
 ens33    UNKNOWN  SENSOR-IP/24 metric 100 fe80::REDACTED/64
 ```
 
-Konfigurasi default memakai `eth0`, diganti ke nama interface aktual VM:
+The default configuration used `eth0`, which was changed to the VM's actual interface name:
 
 ```bash
 sudo sed -i 's/interface: eth0/interface: ens33/g' /etc/suricata/suricata.yaml
 ```
 
-![Interface ens33 dan config test](../images/25-suricata-config-test-ens33.png)
+![ens33 interface and configuration test](../images/25-suricata-config-test-ens33.png)
 
-> **Keterbatasan penting.** Hanya satu interface non-loopback (`ens33`) yang terlihat — rencana awal dua NIC (management + mirror/span) **tidak terbukti** pada capture ini. Tanpa port mirror/span, Suricata pada satu NIC terutama melihat trafik yang ditujukan ke/dari sensor itu sendiri, bukan trafik antar-VM lain. Ini membatasi nilai deteksinya sampai topologi mirror benar-benar dibuktikan (mis. `tcpdump -i ens33` atau konfigurasi virtual switch span).
+> **Important limitation.** Only one non-loopback interface (`ens33`) is visible — the original two-NIC plan (management and mirror/span) is **not proven** by this screenshot. Without a mirror/span port, Suricata on a single NIC mainly sees traffic addressed to/from the sensor itself, not traffic between other VMs. This limits its detection value until a mirror topology is actually proven (e.g. `tcpdump -i ens33` or a virtual switch span configuration).
 
 ---
 
-## 4. Validasi Konfigurasi — `suricata -T`
+## 4. Configuration Validation — `suricata -T`
 
 ```bash
 sudo suricata -T -c /etc/suricata/suricata.yaml -v
 ```
 
-Output kunci (15 Des 2026, 07:32:54 UTC):
+Key output (15 Dec 2026, 07:32:54 UTC):
 
-| Pemeriksaan | Hasil |
+| Check | Result |
 | :--- | :--- |
-| Versi & mode | Suricata `8.0.8 RELEASE`, `SYSTEM` mode, engine `IDS` by default |
+| Version & mode | Suricata `8.0.8 RELEASE`, `SYSTEM` mode, `IDS` engine by default |
 | CPU | `CPUs/cores online: 2` |
-| Output | `fast.log`, `eve.json`, `stats.log` initialized |
-| Rule file | `1 rule files processed. 53745 rules successfully loaded, 0 rules failed, 0 rules skipped` |
+| Outputs | `fast.log`, `eve.json`, `stats.log` initialized |
+| Rule files | `1 rule files processed. 53745 rules successfully loaded, 0 rules failed, 0 rules skipped` |
 | Signatures | `53750 signatures processed` — 1.320 IP-only, 4.555 packet payload, 47.638 application layer, 111 decoder-event only |
-| Kesimpulan | `Configuration provided was successfully loaded. Exiting.` |
+| Conclusion | `Configuration provided was successfully loaded. Exiting.` |
 
-Perintah berikutnya pada capture yang sama:
+Next command in the same screenshot:
 
 ```bash
 sudo systemctl enable --now suricata
 ```
 
-Prompt kembali tanpa error, dan statusnya kemudian terkonfirmasi pada §4.1.
+The prompt returned without error, and the status was then confirmed in §4.1.
 
-![Suricata config test dan enable](../images/25-suricata-config-test-ens33.png)
+![Suricata configuration test and enable](../images/25-suricata-config-test-ens33.png)
 
-### 4.1 Status Service — `active (running)`
+### 4.1 Service Status — `active (running)`
 
 ```bash
 sudo systemctl status suricata
 ```
 
-Capture menunjukkan: `Loaded: …/suricata.service; enabled`, **`Active: active (running) since Tue 2026-12-15 07:37:13 UTC`**, Main PID `27865 (Suricata-Main)`, 8 tasks, Memory 437.4M (peak 437.8M), CPU 1m14.281s, menjalankan `/usr/bin/suricata --af-packet -c /etc/suricata/suricata.yaml --pidfile /run/suricata.pid --user suricata --group suricata`. Log systemd mengonfirmasi `Engine started` (threads W: 2, FM: 1, FR: 1).
+The screenshot shows: `Loaded: …/suricata.service; enabled`, **`Active: active (running) since Tue 2026-12-15 07:37:13 UTC`**, Main PID `27865 (Suricata-Main)`, 8 tasks, Memory 437.4M (peak 437.8M), CPU 1m14.281s, running `/usr/bin/suricata --af-packet -c /etc/suricata/suricata.yaml --pidfile /run/suricata.pid --user suricata --group suricata`. The systemd log confirms `Engine started` (threads W: 2, FM: 1, FR: 1).
 
-![Service Suricata active](../images/28-suricata-service-active.png)
+![Suricata service active](../images/28-suricata-service-active.png)
 
 ---
 
-## 5. Wazuh Agent pada Sensor Linux
+## 5. Wazuh Agent on the Linux Sensor
 
 ```bash
 Setting up wazuh-agent (4.14.11-1) ...
@@ -120,89 +120,89 @@ sudo systemctl start wazuh-agent
 sudo systemctl status wazuh-agent
 ```
 
-Hasil yang terbukti:
+Proven results:
 
 - Unit: `/usr/lib/systemd/system/wazuh-agent.service`, `enabled`
 - Status: `active (running) since Tue 2026-12-15 07:43:40 UTC`
-- Proses: `wazuh-execd`, `wazuh-agentd`, `wazuh-syscheckd`, `wazuh-logcollector`
-- Resource saat capture: 32 tasks, 25.8 MB memory
+- Processes: `wazuh-execd`, `wazuh-agentd`, `wazuh-syscheckd`, `wazuh-logcollector`
+- Resources at the time of the screenshot: 32 tasks, 25.8 MB memory
 
-![Wazuh agent Linux active](../images/26-wazuh-agent-linux-active.png)
+![Linux Wazuh agent active](../images/26-wazuh-agent-linux-active.png)
 
-Metode instalasi paket agent (repositori/perintah persisnya) tidak terlihat pada capture; yang terbukti adalah paket `4.14.11-1` terpasang dan service aktif.
+The agent package installation method (repository/exact command) is not visible in the screenshot; what is proven is that package `4.14.11-1` is installed and the service is active.
 
 ---
 
-## 6. Registrasi di Dashboard
+## 6. Dashboard Registration
 
-Dashboard kini menampilkan **2 agent `active`**:
+The dashboard now shows **2 `active` agents**:
 
-| ID | Nama | IP (disamarkan) | Grup | OS | Versi | Status |
+| ID | Name | IP (masked) | Group | OS | Version | Status |
 | :-: | :--- | :--- | :--- | :--- | :--- | :--- |
 | `001` | `ThinkBook` | `AGENT-IP` | `default`, `windows-endpoints` | Windows 11 Home SL 10.0.26300.10251 | v4.14.11 | active |
 | `002` | `suricata` | `SENSOR-IP` | `linux-sensor` | Ubuntu 24.04.5 LTS | v4.14.11 | active |
 
-![Daftar dua agent aktif](../images/27-agents-suricata-active.png)
+![List of two active agents](../images/27-agents-suricata-active.png)
 
-Dua hal yang ditutup oleh capture ini:
+Two points are closed by this screenshot:
 
-1. **Agent Linux benar-benar terdaftar** sebagai `002` — prasyarat telemetri host Linux (termasuk rule SSH `100203`–`100205`) sekarang ada, meski picuannya belum diuji.
-2. **`ThinkBook` kini tercatat juga pada grup `windows-endpoints`** (di samping `default`). Capture dashboard lama hanya menunjukkan `default`; bukti keanggotaan sekarang jauh lebih kuat, walau capture formal `agent_groups -s -i 001` tetap belum ada.
+1. **The Linux agent is genuinely registered** as `002` — the prerequisite for Linux host telemetry (including SSH rules `100203`–`100205`) now exists, although triggering has not yet been tested.
+2. **`ThinkBook` is now also recorded in the `windows-endpoints` group** (in addition to `default`). The older dashboard screenshot only showed `default`; the membership evidence is now much stronger, although a formal `agent_groups -s -i 001` screenshot is still not available.
 
-> Nama grup yang dipakai adalah **`linux-sensor`** (tunggal) sesuai dashboard. Dokumen awal merencanakan `linux-sensors` (jamak) — nomenklatur yang benar mengikuti pendaftaran aktual: lihat [`configs/linux-sensor-agent.conf`](../configs/linux-sensor-agent.conf).
+> The group name in use is **`linux-sensor`** (singular), as shown in the dashboard. Early documents planned `linux-sensors` (plural) — the correct nomenclature follows the actual registration: see [`configs/linux-sensor-agent.conf`](../configs/linux-sensor-agent.conf).
 
 ---
 
-## 7. Integrasi `eve.json` ke Wazuh — ✅ TERBUKTI (kedua arah)
+## 7. `eve.json` Integration with Wazuh — ✅ PROVEN (both directions)
 
-Tiga lapis bukti yang sebelumnya terpisah kini terpenuhi untuk arah **outbound**:
+The three previously separate layers of evidence are now satisfied for **both** directions:
 
-| Lapis | Bukti | Status |
+| Layer | Evidence | Status |
 | :--- | :--- | :--- |
-| 1. `eve.json` terisi event | Baris `stats` dari `eve.json` terlihat pada capture; konfigurasi `alert`/`flow` terverifikasi via `grep` pada `suricata.yaml` | ✅ (perintah `tail` di luar frame capture) |
-| 2. Agent mengoleksi `eve.json` | Alert Suricata dari agent `002` sampai ke dashboard (lapis 3); berkas bersama `linux-sensor/agent.conf` ada dan valid di manager (`verify-agent-conf: OK`, capture [`32`](../images/32-verify-agent-conf-ok.png)) dengan isi eve.json + `auth.log` per dokumentasi Part 2 | ✅ |
-| 3. Manager mem-match event | Rule kustom `100207` (level 12) menyala 2× dan rule bawaan Suricata `86601` menyala dari agent `suricata` | ✅ |
+| 1. `eve.json` populated with events | `stats` lines from `eve.json` are visible in the screenshot; the `alert`/`flow` configuration was verified via `grep` on `suricata.yaml` | ✅ (the `tail` command is outside the screenshot frame) |
+| 2. Agent collects `eve.json` | Suricata alerts from agent `002` reached the dashboard (layer 3); the shared `linux-sensor/agent.conf` file exists and is valid on the manager (`verify-agent-conf: OK`, screenshot [`32`](../images/32-verify-agent-conf-ok.png)), containing eve.json + `auth.log` per the Part 2 documentation | ✅ |
+| 3. Manager matches the event | Custom rules `100207` (outbound, level 12) and `100208` (inbound, level 10) triggered, plus built-in Suricata rule `86601`, from the `suricata` agent | ✅ |
 
-Verifikasi konfigurasi output dan kesehatan kedua service:
+Output configuration verification and the health of both services:
 
 ```bash
 sudo grep -A 15 "types:" /etc/suricata/suricata.yaml | grep -E "alert|flow"
 sudo systemctl is-active suricata wazuh-agent   # active / active
 ```
 
-![Konfigurasi eve alert/flow dan is-active](../images/29-suricata-eve-config-active.png)
+![eve alert/flow configuration and is-active](../images/29-suricata-eve-config-active.png)
 
-### 7.1 Simulasi transfer 12 MB → rule `100207`
+### 7.1 12 MB Transfer Simulation → Rule `100207`
 
-Pengujian dilakukan dari sensor Linux sendiri dengan dua arah transfer terkendali (12 MB via `scp` ke port 22 manager — persis pola yang dideteksi rule `100207`):
+Testing was performed from the Linux sensor itself, with controlled transfers in both directions (12 MB via `scp` to manager port 22 — exactly the pattern rule `100207` detects):
 
 ```bash
-# percobaan awal: curl ke port 8888 gagal (tidak ada server) -> 0 byte, tidak memicu
+# initial attempt: curl to port 8888 failed (no server) -> 0 bytes, no trigger
 dd if=/dev/urandom of=/tmp/test_12MB.bin bs=1M count=12 status=none
 ls -lh /tmp/test_12MB.bin        # 12M
 scp /tmp/test_12MB.bin sistema@SIEM-IP:/tmp/uploaded_12MB.bin      # upload  100% 12MB 1.1MB/s
 scp sistema@SIEM-IP:/tmp/uploaded_12MB.bin /tmp/downloaded_12MB.bin # download 100% 12MB 2.4MB/s
 ```
 
-![Uji transfer 12MB via scp](../images/30-suricata-scp-12mb-transfer-test.png)
+![12MB transfer test via scp](../images/30-suricata-scp-12mb-transfer-test.png)
 
-Hasil di dashboard (agent `suricata`, waktu tampil dashboard):
+Dashboard results (`suricata` agent, dashboard display time):
 
-| Waktu | Rule | Level | Deskripsi |
+| Time | Rule | Level | Description |
 | :--- | :-: | :-: | :--- |
 | 15:26:56 | `86601` | 3 | Suricata: Alert - SURICATA STREAM excessive retransmissions |
 | 15:25:31 | `100207` | 12 | SOC Critical: Large Outbound Data Upload (> 10 MB) Detected from `SENSOR-IP` to `SIEM-IP`:22 |
 | 15:25:15 | `100207` | 12 | SOC Critical: Large Outbound Data Upload (> 10 MB) Detected from `SENSOR-IP` to `SIEM-IP`:22 |
-| 15:23:23 | `5501`/`5502`/`5402` | 3 | PAM session opened/closed, sudo to ROOT (telemetri auth Linux) |
+| 15:23:23 | `5501`/`5502`/`5402` | 3 | PAM session opened/closed, sudo to ROOT (Linux auth telemetry) |
 
-![Rule 100207 menyala](../images/31-rule-100207-outbound-alert.png)
+![Rule 100207 triggered](../images/31-rule-100207-outbound-alert.png)
 
-Dua hal yang ditunjukkan capture ini:
+Two points are shown by this screenshot:
 
-1. **Pipeline EVE utuh end-to-end untuk outbound.** `100207` hanya bisa match pada field `flow.bytes_toserver` dari event EVE yang didecode manager — jadi rantai Suricata → `eve.json` → Wazuh Agent `002` → Manager → ruleset terbukti berjalan, bukan sekadar terkonfigurasi. Rule bawaan `86601` (keluarga decoder Suricata) ikut menyala sebagai penguat.
-2. **Telemetri auth Linux juga sampai.** Alert PAM (`5501`/`5502`) dan sudo (`5402`) dari agent yang sama membuktikan koleksi log autentikasi host Linux bekerja — prasyarat lebih dekat untuk rule SSH `100203`–`100205`, meski picu SSH-nya sendiri belum dilakukan.
+1. **The EVE processing path is complete end to end for the outbound direction.** `100207` can only match on the `flow.bytes_toserver` field of an EVE event decoded by the manager — so the Suricata → `eve.json` → Wazuh Agent `002` → Manager → ruleset chain is proven to run, not merely configured. The built-in rule `86601` (Suricata decoder family) also triggered as corroboration.
+2. **Linux auth telemetry also arrives.** PAM (`5501`/`5502`) and sudo (`5402`) alerts from the same agent prove that Linux host authentication log collection works — a closer prerequisite for SSH rules `100203`–`100205`, although SSH triggering itself has not yet been performed.
 
-Konfigurasi koleksi yang dibutuhkan (salinan repo: [`configs/linux-sensor-agent.conf`](../configs/linux-sensor-agent.conf)):
+Required collection configuration (repo copy: [`configs/linux-sensor-agent.conf`](../configs/linux-sensor-agent.conf)):
 
 ```xml
 <!-- /var/ossec/etc/shared/linux-sensor/agent.conf -->
@@ -218,51 +218,51 @@ Konfigurasi koleksi yang dibutuhkan (salinan repo: [`configs/linux-sensor-agent.
 </agent_config>
 ```
 
-> ✅ **Inbound juga terbukti (`100208`).** Pada capture pertama (§7.1, pukul 15:28:01) alert inbound belum terlihat — ternyata event-nya tercatat pukul **15:28:02**, sedetik sesudah screenshot diambil (flush flow memang tidak instan). Capture lanjutan menunjukkan `100208` (level 10) untuk transfer balik 12 MB yang sama, berdampingan dengan `100207` (15:27:44) pada tampilan yang sama. Pelajarannya: jangan simpulkan rule mati dari satu capture — saring ulang beberapa saat kemudian.
+> ✅ **Inbound is proven too (`100208`).** In the first screenshot (§7.1, taken at 15:28:01) the inbound alert was not yet visible — the event was in fact recorded at **15:28:02**, one second after the screenshot was taken (flow flushing is not instantaneous). A later screenshot shows `100208` (level 10) for the same session's 12 MB return transfer, alongside `100207` (15:27:44) in the same view. Lesson: do not declare a rule dead from a single screenshot — wait, then re-filter.
 
-![Rule 100208 menyala](../images/37-rule-100208-inbound-alert.png)
+![Rule 100208 triggered](../images/37-rule-100208-inbound-alert.png)
 
-IP dan fingerprint kunci host SSH pada capture transfer disamarkan (`SIEM-IP`, `FP-REDACTED`).
+The IP address and SSH host key fingerprint in the transfer screenshot are masked (`SIEM-IP`, `FP-REDACTED`).
 
-### 7.2 Uji brute-force SSH → alert bawaan `5763`/`5551`
+### 7.2 SSH Brute-Force Test → Built-in Alerts `5763`/`5551`
 
-Dilakukan 8 attempt login SSH dengan password **salah yang disengaja** dari host lab ke sensor (`SENSOR-IP:22`) dalam ±50 detik (16:00 WIB). Seluruh attempt ditolak (`Access denied`) — tujuan uji ini membangkitkan telemetri kegagalan login, bukan menebak kredensial asli.
+Eight SSH login attempts with a **deliberately wrong** password were made from a lab host to the sensor (`SENSOR-IP:22`) within ±50 seconds (16:00 WIB). All attempts were rejected (`Access denied`) — the purpose of this test was to generate failed-login telemetry, not to guess real credentials.
 
-Hasil di dashboard (agent `suricata`, 325 hits pada rentang capture):
+Dashboard results (`suricata` agent, 325 hits in the screenshot range):
 
-| Waktu | Rule | Level | Deskripsi |
+| Time | Rule | Level | Description |
 | :--- | :-: | :-: | :--- |
 | 16:01:16 | `5762` | 4 | sshd: connection reset |
 | 16:01:02 | `5763` | 10 | sshd: brute force trying to get access to the system. Authentication failed. |
 | 16:01:00 | `5551` | 10 | PAM: Multiple failed logins in a small period of time. |
-| 16:00:20–16:00:54 | `5760`/`5503` | 5 | sshd: authentication failed. / PAM: User login failed. (berulang per attempt) |
+| 16:00:20–16:00:54 | `5760`/`5503` | 5 | sshd: authentication failed. / PAM: User login failed. (repeated per attempt) |
 
-![Alert brute force sshd](../images/34-brute-force-sshd-alerts.png)
+![sshd brute-force alerts](../images/34-brute-force-sshd-alerts.png)
 
-**Interpretasi jujur.** Ini membuktikan telemetri kegagalan login Linux sampai ke manager dan ruleset bawaan **mengenali pola brute force** (`5763` + `5551`, keduanya level 10). Namun rule **kustom** `100204`/`100205` **tidak** menyala pada uji ini: tes dilakukan pukul 09:00 UTC, di luar jendela `<time>18:00 - 07:59</time>` versi manager (UTC). Mengulang 5–8 attempt yang sama pada pukul 01:00–14:59 WIB akan menguji gate kustom tersebut secara sah — tanpa mengubah rule apa pun. Pengulangan terjadwalnya tersedia di [`scripts/04-ssh-failed-login-test.ps1`](../scripts/04-ssh-failed-login-test.ps1) (dijaga gerbang jendela UTC di dalam script; terdaftar berjalan pukul 01:05 WIB).
+**Honest interpretation.** This proves that Linux failed-login telemetry reaches the manager and that the built-in ruleset **recognizes the brute-force pattern** (`5763` + `5551`, both level 10). The **custom** rules `100204`/`100205`, however, did **not** trigger in this test: the test was performed at 09:00 UTC, outside the manager's (UTC) `<time>18:00 - 07:59</time>` window. Repeating the same 5–8 attempts at 01:00–14:59 WIB would test that custom time condition legitimately — without changing any rule. A scheduled repeat is available in [`scripts/04-ssh-failed-login-test.ps1`](../scripts/04-ssh-failed-login-test.ps1) (guarded by a UTC window gate inside the script; registered to run at 01:05 WIB).
 
 ---
 
-## 8. Keterbatasan
+## 8. Limitations
 
-| Hal | Dampak | Tindakan |
+| Item | Impact | Action |
 | :--- | :--- | :--- |
-| Satu NIC (`ens33`) terlihat | Trafik antar-node mungkin tidak terlihat sensor | Buktikan mode jaringan; tambah NIC mirror/span bila perlu |
-| Alert flow ter-flush terlambat | `100208` tercatat 15:28:02 — sedetik setelah capture sebelumnya | Jangan simpulkan rule mati dari satu capture; tunggu lalu saring ulang |
-| Mekanisme config `eve.json` | Berkas bersama terbukti ada & valid (`verify-agent-conf: OK`); isi aktual per dokumentasi Part 2 (eve.json + auth.log) belum di-cat langsung di manager | Capture `cat …/linux-sensor/agent.conf` di manager bila ingin bukti isi |
-| Rule kustom `100204`/`100205` belum teruji | Uji brute dilakukan di luar jendela `<time>` manager (09:00 UTC); baru rule bawaan `5763`/`5551` yang terbukti | Ulangi attempt gagal pada 01:00–14:59 WIB, filter `rule.id: 100204` |
-| Rule SSH Linux belum diuji | `100203`–`100205` masih dorman meski agent `002` dan telemetri PAM/sudo terbukti | Uji login SSH sukses/gagal dari endpoint, verifikasi parent `5715` |
-| Instalasi paket tidak ter-capture | Reproduksi persis repo Suricata 8.0.8 tidak terdokumentasi | Dokumentasikan perintah apt/sumber paket bila repo dirombak |
+| Single NIC (`ens33`) visible | Inter-node traffic may not be visible to the sensor | Prove the network mode; add a mirror/span NIC if needed |
+| Flow alerts flush late | `100208` was recorded at 15:28:02 — one second after the previous screenshot | Do not declare a rule dead from a single screenshot; wait, then re-filter |
+| `eve.json` configuration mechanism | The shared file is proven to exist and be valid (`verify-agent-conf: OK`); its actual contents per the Part 2 documentation (eve.json + auth.log) have not been `cat`-ed directly on the manager | Screenshot of `cat …/linux-sensor/agent.conf` on the manager if content evidence is wanted |
+| Custom rules `100204`/`100205` not yet tested | The brute-force test was performed outside the manager `<time>` window (09:00 UTC); only the built-in rules `5763`/`5551` are proven | Repeat the failed attempts at 01:00–14:59 WIB, filter `rule.id: 100204` |
+| Successful SSH rule not yet tested | `100203` has not yet triggered, even though agent `002` and PAM/sudo telemetry are proven | Test a successful SSH login from the endpoint inside the window, verify parent rule `5715` |
+| No screenshot of the package installation | Exact reproduction of the Suricata 8.0.8 repository is not documented | Document the apt command/package source if the repo is restructured |
 
 ---
 
-## 9. Pelajaran
+## 9. Lessons Learned
 
-- **Loaded ≠ enabled.** 69.727 rule termuat dari distribusi; 53.745 yang enabled. Melaporkan angka yang salah adalah klaim yang salah.
-- **`suricata -T` valid ≠ service berjalan.** Test mode memuat konfigurasi lalu keluar. Bukti running adalah `systemctl status` — di lab ini `active (running)` sejak 07:37:13 UTC pada PID 27865.
-- **Nama interface adalah detail lingkungan.** `eth0` → `ens33` lewat `sed` bekerja di VM ini, tetapi rapuh — verifikasi selalu dengan `ip -br a` di mesin target.
-- **Agent active ≠ log terkoleksi — dan waktu flush penting.** Agent `002` aktif membuktikan jalur `1514/tcp`. Flow outbound match `100207` segera terlihat, sedangkan inbound `100208` baru tercatat sedetik setelah capture pertama diambil: ketiadaan sesaat bukan bukti ketidakadaan.
-- **Satu sensor, banyak klaim yang harus dipisah.** Instalasi ✅, ruleset ✅, config test ✅, service ✅, forwarding kedua arah ✅. Mencampurnya menjadi satu ✅ besar adalah cara dokumentasi lab kehilangan kredibilitas.
+- **Loaded ≠ enabled.** 69,727 rules were loaded from the distribution; 53,745 are enabled. Reporting the wrong number is a wrong claim.
+- **`suricata -T` valid ≠ service running.** Test mode loads the configuration and then exits. Evidence that the service is running is `systemctl status` — in this lab, `active (running)` since 07:37:13 UTC on PID 27865.
+- **The interface name is an environment detail.** `eth0` → `ens33` via `sed` works on this VM, but it is fragile — always verify with `ip -br a` on the target machine.
+- **Agent active ≠ logs collected — and flush timing matters.** Agent `002` being active proves the `1514/tcp` path. The outbound flow matched `100207` immediately, while the inbound `100208` was only recorded one second after the first screenshot was taken: brief absence is not evidence of absence.
+- **One sensor, many claims that must be kept separate.** Installation ✅, ruleset ✅, configuration test ✅, service ✅, forwarding in both directions ✅. Merging them into one large ✅ is how lab documentation loses credibility.
 
 ---
 

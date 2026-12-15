@@ -1,86 +1,86 @@
-# 07 · Matriks Troubleshooting
+# 07 · Troubleshooting Matrix
 
-Kumpulan kendala nyata selama Phase 1, akar penyebab, dan solusi yang diverifikasi. Bagian ini adalah inti nilai portofolio: menunjukkan cara berpikir saat sistem gagal, bukan hanya saat berhasil.
+A collection of real issues encountered during Phase 1, their root causes, and verified solutions. This section is central to the portfolio's value: it shows how problems are approached when a system fails, not only when it works.
 
 ---
 
-## Ringkasan
+## Summary
 
-| # | Gejala | Akar Penyebab | Solusi | Status |
+| # | Symptom | Root Cause | Solution | Status |
 | :-: | :--- | :--- | :--- | :--- |
-| 1 | `HTTP/2 403` saat mengunduh installer | Nama berkas salah: `wazuh-installer.sh` | Gunakan `wazuh-install.sh` | ✅ |
-| 2 | `write (28: No space left on device)` | LVM default hanya 24 GB dari 50 GB | `lvextend -l +100%FREE` + `resize2fs` → 48 GB | ✅ |
-| 3 | Password ditolak `wazuh-passwords-tool.sh` | Validasi regex hanya menerima `.*+?-` | Ganti simbol `@`/`$` dengan `.`/`*` | ✅ |
-| 4 | `WazuhSvc` gagal start — `(1226) line 0` | `ossec.conf` kosong / UTF-16 BOM | Tulis ulang `-Encoding ascii` + `agent-auth -f` | ✅ |
-| 5 | `tail: cannot open '/var/log/wazuh-install.log'` | Log verbose baru dibuat setelah tahap awal installer | Tunggu hingga installer mencetak pesan *verbose logging redirected* | ℹ️ |
-| 6 | Dashboard HTTPS "Not secure" | Sertifikat self-signed | Diterima untuk lab; produksi pakai CA internal | ℹ️ |
-| 7 | Agent tampil di grup `default` | Registrasi grup belum diterapkan ulang | `agent_groups -a -i 001 -g windows-endpoints` | ⚠️ |
+| 1 | `HTTP/2 403` when downloading the installer | Incorrect filename: `wazuh-installer.sh` | Use `wazuh-install.sh` | ✅ |
+| 2 | `write (28: No space left on device)` | Default LVM used only 24 GB of 50 GB | `lvextend -l +100%FREE` + `resize2fs` → 48 GB | ✅ |
+| 3 | Password rejected by `wazuh-passwords-tool.sh` | Regex validation only accepts `.*+?-` | Replace the `@`/`$` symbols with `.`/`*` | ✅ |
+| 4 | `WazuhSvc` fails to run — `(1226) line 0` | `ossec.conf` is empty / has a UTF-16 BOM | Rewrite it with `-Encoding ascii` + `agent-auth -f` | ✅ |
+| 5 | `tail: cannot open '/var/log/wazuh-install.log'` | The verbose log is created only after the installer's initial stage | Wait until the installer prints the *detailed logging redirected* message | ℹ️ |
+| 6 | Dashboard HTTPS shows "Not secure" | Self-signed certificate | Accepted for the lab; use an internal CA in production | ℹ️ |
+| 7 | Agent appears in the `default` group | Group registration has not been reapplied | `agent_groups -a -i 001 -g windows-endpoints` | ⚠️ |
 
 ---
 
-## Detail
+## Details
 
-### 1 · `HTTP/2 403` saat unduh installer
+### 1 · `HTTP/2 403` when downloading the installer
 
 ```bash
 curl -I https://packages.wazuh.com/4.14/wazuh-installer.sh
 # HTTP/2 403
 ```
 
-Path tidak ada → CDN membalas 403 (bukan 404). Nama resmi skrip adalah `wazuh-install.sh`:
+The path does not exist, so the CDN returns 403 (not 404). The official script name is `wazuh-install.sh`:
 
 ```bash
 curl -sO https://packages.wazuh.com/4.14/wazuh-install.sh
 ```
 
-![Pre-check konektivitas](../images/04-precheck-konektivitas-dan-disk.png)
+![Connectivity pre-check](../images/04-precheck-konektivitas-dan-disk.png)
 
-**Pelajaran:** 403 pada repositori publik sering berarti *salah path*, bukan masalah izin.
+**Lesson learned:** a 403 from a public repository often means *the wrong path*, not a permissions problem.
 
 ---
 
-### 2 · Disk penuh saat instalasi dashboard
+### 2 · Disk full during dashboard installation
 
 ```text
 ERROR: Wazuh dashboard installation failed.
 ```
 
-Log verbose menunjukkan `write (28: No space left on device)`.
+The verbose log shows `write (28: No space left on device)`.
 
 ```bash
 sudo lvextend -l +100%FREE /dev/ubuntu-vg/ubuntu-lv
 sudo resize2fs /dev/ubuntu-vg/ubuntu-lv
 ```
 
-Root: 24 GB → **48 GB**. Instalasi ulang berhasil.
+Root: 24 GB → **48 GB**. Reinstallation succeeded.
 
-![Instalasi gagal karena disk](../images/05-install-gagal-no-space.png)
+![Installation failed due to disk space](../images/05-install-gagal-no-space.png)
 
-Detail: [03 · Troubleshooting LVM](03-troubleshooting-lvm.md)
+Details: [03 · LVM Troubleshooting](03-troubleshooting-lvm.md)
 
 ---
 
-### 3 · Password ditolak oleh tool rotasi
+### 3 · Password rejected by the rotation tool
 
 ```text
 ERROR: The password must have a length between 8 and 64 characters and contain at
 least one upper and lower case letter, a number and a symbol(.*+?-).
 ```
 
-Password `Contoh@2026$` ditolak bukan karena lemah, tetapi karena `@` dan `$` di luar himpunan simbol yang diterima skrip (`.*+?-`). Gunakan simbol dari himpunan tersebut.
+The password `Contoh@2026$` was rejected not because it was weak, but because `@` and `$` are outside the symbol set accepted by the script (`.*+?-`). Use symbols from that set.
 
-**Pelajaran:** selalu baca pesan validasi secara literal; tool bisa lebih ketat dari kebijakan organisasi.
+**Lesson learned:** always read validation messages literally; a tool can be stricter than organizational policy.
 
 ---
 
-### 4 · `WazuhSvc` gagal berjalan di Windows
+### 4 · `WazuhSvc` fails to run on Windows
 
 ```text
 NET HELPMSG 3534
 ERROR: (1226): Error reading XML file 'ossec.conf': (line 0)
 ```
 
-`line 0` menandakan parser gagal pada byte pertama — ciri khas **BOM UTF-16**. Perbaikan:
+`line 0` indicates that the parser failed on the first byte — a characteristic sign of a **UTF-16 BOM**. Fix:
 
 ```powershell
 Set-Content -Path 'C:\Program Files (x86)\ossec-agent\ossec.conf' -Value $conf -Encoding ascii
@@ -88,29 +88,29 @@ Set-Content -Path 'C:\Program Files (x86)\ossec-agent\ossec.conf' -Value $conf -
 Start-Service WazuhSvc
 ```
 
-Detail lengkap: [06 · Windows & Sysmon](06-windows-sysmon-agent.md)
+Full details: [06 · Windows & Sysmon](06-windows-sysmon-agent.md)
 
 ---
 
-### 5 · Log installer "tidak ditemukan"
+### 5 · Installer log "not found"
 
 ```text
 tail: cannot open '/var/log/wazuh-install.log' for reading: No such file or directory
 ```
 
-Normal. Installer membuat file log verbose **setelah** melewati pemeriksaan awal. Menjalankan `tail` terlalu cepat menghasilkan error ini — bukan indikasi kegagalan.
+This is normal. The installer creates the detailed log file **after** passing the initial checks. Running `tail` too early produces this error — it does not indicate a failure.
 
 ---
 
-### 6 · Peringatan sertifikat dashboard
+### 6 · Dashboard certificate warning
 
-Browser menampilkan "Not secure" karena dashboard memakai sertifikat self-signed yang dibuat installer. Untuk lab ini diterima; untuk produksi gunakan sertifikat dari CA internal atau Let's Encrypt dengan FQDN valid.
+The browser displays "Not secure" because the dashboard uses the self-signed certificate created by the installer. This is accepted for the lab; in production, use a certificate from an internal CA or Let's Encrypt with a valid FQDN.
 
 ---
 
-### 7 · Agent masih di grup `default`
+### 7 · Agent still in the `default` group
 
-Dashboard menunjukkan agent `001` pada grup `default` meski `agent.conf` untuk `windows-endpoints` sudah disiapkan.
+The dashboard shows agent `001` in the `default` group even though the `agent.conf` for `windows-endpoints` has been prepared.
 
 ```bash
 sudo /var/ossec/bin/agent_groups -a -i 001 -g windows-endpoints -q
@@ -121,19 +121,19 @@ sudo /var/ossec/bin/agent_groups -s -i 001
 Restart-Service WazuhSvc
 ```
 
-Status: **belum terverifikasi ulang** — dicatat sebagai known gap.
+Status: **not yet re-verified** — recorded as a known gap.
 
 ---
 
-## Pola yang Berulang
+## Recurring Patterns
 
-| Pola | Contoh di lab ini |
+| Pattern | Example in this lab |
 | :--- | :--- |
-| Pesan error tingkat tinggi menyembunyikan penyebab | `dashboard failed` ← sebenarnya disk penuh |
-| Masalah encoding tampil sebagai error sintaks | `line 0` ← BOM UTF-16 |
-| Kegagalan "izin" sebenarnya "path salah" | `403` ← nama file keliru |
-| Konfigurasi benar tapi tidak aktif | `agent.conf` benar, grup masih `default` |
-| Service `active` ≠ pipeline bekerja | verifikasi dilakukan sampai event muncul di dashboard |
+| A high-level error message hides the cause | `dashboard failed` ← actually a full disk |
+| An encoding problem appears as a syntax error | `line 0` ← UTF-16 BOM |
+| A "permissions" failure is actually a "wrong path" | `403` ← incorrect filename |
+| Correct configuration, but not active | `agent.conf` is correct, but the group is still `default` |
+| An `active` service ≠ a working processing path | Verification continues until events appear in the dashboard |
 
 ---
 

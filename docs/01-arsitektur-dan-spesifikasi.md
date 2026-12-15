@@ -1,22 +1,22 @@
-# 01 · Arsitektur & Spesifikasi Lab
+# 01 · Lab Architecture & Specifications
 
-Dokumen ini menjelaskan desain, pembagian peran node, alur data, dan batasan lingkungan dari lab SOC hybrid ini.
+This document describes the design, node roles, data flow, and environment constraints of this hybrid SOC lab.
 
 ---
 
-## 1. Tujuan Desain
+## 1. Design Goals
 
-| Tujuan | Pendekatan |
+| Goal | Approach |
 | :--- | :--- |
-| Visibilitas **host/endpoint** | Sysmon64 pada Windows 11 → Wazuh Agent → Manager |
-| Visibilitas **jaringan** | Suricata IDS pada VM Linux → EVE JSON → Manager *(kedua arah terbukti via `100207`/`100208` — [11](11-suricata-linux-sensor.md))* |
-| Korelasi terpusat | Satu Wazuh Manager sebagai *single source of truth* alert |
-| Efisiensi resource | Tanpa VM Kali Linux; simulasi serangan via OpenCode AI CLI *(Phase 3)* |
-| Realisme operasional | Firewall aktif, kredensial dirotasi, agent dikelola per-grup |
+| **Host/endpoint** visibility | Sysmon64 on Windows 11 → Wazuh Agent → Manager |
+| **Network** visibility | Suricata IDS on a Linux VM → EVE JSON → Manager *(both directions proven via `100207`/`100208` — [11](11-suricata-linux-sensor.md))* |
+| Centralized correlation | A single Wazuh Manager as the *single source of truth* for alerts |
+| Resource efficiency | No Kali Linux VM; attack simulation via the OpenCode AI CLI *(Phase 3)* |
+| Operational realism | Firewall active, credentials rotated, agents managed per group |
 
 ---
 
-## 2. Topologi
+## 2. Topology
 
 ```text
 +-------------------------------------------------------------------+
@@ -37,7 +37,7 @@ Dokumen ini menjelaskan desain, pembagian peran node, alur data, dan batasan lin
 |   Agent (002)           |                     |                         |
 +------------+------------+                     +------------+------------+
              |                                               |
-             | EVE JSON (1514/TCP) ✅ outbound                 | EventChannel (1514/TCP)
+             | EVE JSON (1514/TCP) ✅ both directions              | EventChannel (1514/TCP)
              +-----------------------+-----------------------+
                                      v
                    +-----------------------------------+
@@ -48,62 +48,62 @@ Dokumen ini menjelaskan desain, pembagian peran node, alur data, dan batasan lin
                    +-----------------------------------+
 ```
 
-> Diagram sumber inspirasi: [referensi SOC Lab](../images/reference/referensi-diagram-soc-lab.jpeg) — versi ringkas: [daftar node](../images/reference/referensi-diagram-soc-lab-crop.jpeg).
+> Inspiration source diagram: [SOC Lab reference](../images/reference/referensi-diagram-soc-lab.jpeg) — condensed version: [node list](../images/reference/referensi-diagram-soc-lab-crop.jpeg).
 
 ---
 
-## 3. Spesifikasi Node
+## 3. Node Specifications
 
-### 3.1 `endpointserver` — Central SIEM & XDR
+### 3.1 `endpointserver` — Centralized SIEM and XDR
 
-| Item | Nilai |
+| Item | Value |
 | :--- | :--- |
 | OS | Ubuntu Server 24.04 LTS |
 | IP | `SIEM-IP` |
-| vCPU / RAM | 4 vCPU / 8 GB (terbaca `7.8Gi` total, swap `4.0Gi`) |
-| Disk | 50 GB virtual, root LVM **48 GB** setelah perbaikan |
-| Wazuh | 4.14.11 All-in-One (Indexer, Manager, Filebeat, Dashboard) |
-| Firewall | UFW aktif — 22/tcp, 123/udp, 443/tcp, 1514/tcp, 1515/tcp |
-| Dashboard | `https://SIEM-IP` (sertifikat self-signed) |
+| vCPU / RAM | 4 vCPU / 8 GB (`7.8Gi` total detected, `4.0Gi` swap) |
+| Disk | 50 GB virtual, root LVM **48 GB** after remediation |
+| Wazuh | 4.14.11 all-in-one (Indexer, Manager, Filebeat, Dashboard) |
+| Firewall | UFW active — 22/tcp, 123/udp, 443/tcp, 1514/tcp, 1515/tcp |
+| Dashboard | `https://SIEM-IP` (self-signed certificate) |
 
-Komponen Wazuh:
+Wazuh components:
 
-- **wazuh-indexer** — penyimpanan & pencarian event (OpenSearch fork), Java, ±1.4 GB RSS.
-- **wazuh-manager** — decoder, ruleset, analisis, API, pendaftaran agent.
-- **filebeat** — pengirim alert dari manager ke indexer.
-- **wazuh-dashboard** — antarmuka web (Node.js).
+- **wazuh-indexer** — event storage & search (OpenSearch fork), Java, ±1.4 GB RSS.
+- **wazuh-manager** — decoders, ruleset, analysis, API, agent enrollment.
+- **filebeat** — ships alerts from the manager to the indexer.
+- **wazuh-dashboard** — web interface (Node.js).
 
-### 3.2 `Windows_sysmon` — Endpoint Victim
+### 3.2 `Windows_sysmon` — Target Endpoint
 
-| Item | Nilai |
+| Item | Value |
 | :--- | :--- |
 | OS | Windows 11 Home Single Language `10.0.26300` |
-| IP | `AGENT-IP` (segmen berbeda dari manager — lihat catatan §5) |
-| Agent | Wazuh Agent 4.14.11, terdaftar sebagai `ThinkBook` (ID `001`) |
-| Telemetri | Security (4624/4625) + Sysmon64 + `Microsoft-Windows-PowerShell/Operational` (terpusat via `windows-endpoints/agent.conf`) |
-| Status | `active`, last keep alive tercatat di dashboard |
+| IP | `AGENT-IP` (different segment from the manager — see the note in §5) |
+| Agent | Wazuh Agent 4.14.11, enrolled as `ThinkBook` (ID `001`) |
+| Telemetry | Security (4624/4625) + Sysmon64 + `Microsoft-Windows-PowerShell/Operational` (centralized via `windows-endpoints/agent.conf`) |
+| Status | `active`, last keep-alive recorded in the dashboard |
 
-### 3.3 `ubuntu-suricata` — Network Guard *(Phase 2, terpasang)*
+### 3.3 `ubuntu-suricata` — Network Guard *(Phase 2, installed)*
 
-| Item | Nilai |
+| Item | Value |
 | :--- | :--- |
 | Hostname | `suricata` (user: `suricata`) |
 | OS | Ubuntu 24.04.5 LTS |
-| IP | `SENSOR-IP` (segmen berbeda — lihat catatan §5) |
-| Interface | `ens33` tunggal (+ `lo`) terlihat pada `ip -br a` |
-| Suricata | `8.0.8 RELEASE`, mode IDS, `active (running)`; `suricata-update`: 69.727 rule termuat, **53.745 enabled**; `suricata -T` lolos di `ens33` |
-| Agent | Wazuh Agent 4.14.11, ID `002`, grup `linux-sensor`, status `active` |
-| Forwarding | `/var/log/suricata/eve.json` → manager **terbukti kedua arah** (rule `100207` outbound & `100208` inbound) — lihat [11 §7](11-suricata-linux-sensor.md) |
+| IP | `SENSOR-IP` (different segment — see the note in §5) |
+| Interface | Single `ens33` (+ `lo`) visible in `ip -br a` |
+| Suricata | `8.0.8 RELEASE`, IDS mode, `active (running)`; `suricata-update`: 69,727 rules loaded, **53,745 enabled**; `suricata -T` passed on `ens33` |
+| Agent | Wazuh Agent 4.14.11, ID `002`, `linux-sensor` group, status `active` |
+| Forwarding | `/var/log/suricata/eve.json` → manager **proven in both directions** (rules `100207` outbound & `100208` inbound triggered) — see [11 §7](11-suricata-linux-sensor.md) |
 
-Rencana awal dua NIC (management + mirror/span) belum terbukti dari capture yang ada (hanya `ens33` yang terlihat) — lihat [11 · Suricata Network Sensor](11-suricata-linux-sensor.md).
+The original two-NIC plan (management and mirror/span) is not yet proven by the available screenshots (only `ens33` is visible) — see [11 · Suricata Network Sensor](11-suricata-linux-sensor.md).
 
 ### 3.4 Host CLI — Autonomous Red Team *(Phase 3)*
 
-OpenCode AI CLI dijalankan dari host, mengeksekusi playbook MITRE ATT&CK terkendali terhadap endpoint victim, lalu hasilnya dikorelasikan di dashboard.
+The OpenCode AI CLI runs from the host, executes controlled MITRE ATT&CK playbooks against the endpoint victim, and the results are then correlated in the dashboard.
 
 ---
 
-## 4. Alur Data
+## 4. Data Flow
 
 ```mermaid
 sequenceDiagram
@@ -126,34 +126,34 @@ sequenceDiagram
 
 ---
 
-## 5. Catatan Jaringan
+## 5. Network Notes
 
-- Manager berada di `SUBNET-MANAGER`, agent Windows di `SUBNET-ENDPOINT`. Ini konsekuensi dari mode jaringan VM (NAT/bridged berbeda) dan tetap valid selama agent dapat menjangkau `1514/tcp` manager.
-- Sensor Linux (`SENSOR-IP`, interface `ens33`) berada pada segmen jaringan virtual yang berbeda lagi. Capture `ip -br a` hanya menunjukkan satu interface non-loopback — mode mirror/span untuk melihat trafik antar-VM lain belum dibuktikan.
-- Untuk lab yang lebih bersih, disarankan menempatkan seluruh node pada satu segmen host-only (mis. `192.168.56.0/24`) agar rule firewall bisa dibatasi per-subnet.
+- The manager is on `SUBNET-MANAGER` and the Windows agent on `SUBNET-ENDPOINT`. This is a consequence of the VM network modes (different NAT/bridged setups) and remains valid as long as the agent can reach the manager on `1514/tcp`.
+- The Linux sensor (`SENSOR-IP`, interface `ens33`) is on yet another virtual network segment. The `ip -br a` screenshot shows only one non-loopback interface — mirror/span mode for observing traffic between other VMs is not yet proven.
+- For a cleaner lab, placing all nodes on a single host-only segment (e.g. `192.168.56.0/24`) is recommended so firewall rules can be restricted per subnet.
 
-> **Redaksi alamat.** `SIEM-IP`, `AGENT-IP`, `SENSOR-IP`, `SUBNET-MANAGER`, dan `SUBNET-ENDPOINT` adalah placeholder. Alamat asli laboratorium diganti agar repositori tetap aman dibagikan; capture yang menampilkannya ([`14`](../images/14-dashboard-overview.png), [`15`](../images/15-dashboard-menu.png), [`17`](../images/17-agent-windows-active.png), [`24`](../images/24-suricata-rules-update.png), [`25`](../images/25-suricata-config-test-ens33.png), [`27`](../images/27-agents-suricata-active.png)) sudah diredaksi.
+> **Address masking.** `SIEM-IP`, `AGENT-IP`, `SENSOR-IP`, `SUBNET-MANAGER`, and `SUBNET-ENDPOINT` are placeholders. The real lab addresses were replaced so the repository is safe to share; the screenshots that show them ([`14`](../images/14-dashboard-overview.png), [`15`](../images/15-dashboard-menu.png), [`17`](../images/17-agent-windows-active.png), [`24`](../images/24-suricata-rules-update.png), [`25`](../images/25-suricata-config-test-ens33.png), [`27`](../images/27-agents-suricata-active.png)) have been masked.
 
 ---
 
-## 6. Model Ancaman Lab
+## 6. Lab Threat Model
 
-| Aset | Ancaman yang disimulasikan | Sumber deteksi |
+| Asset | Simulated Threat | Detection Source |
 | :--- | :--- | :--- |
-| Endpoint Windows | Eksekusi PowerShell ter-encode (T1059.001) | Sysmon Event ID 1, PowerShell 4104 |
-| Endpoint Windows | Discovery perintah sistem (T1082) | Sysmon Event ID 1 |
-| Jaringan | Port scanning / service discovery (T1046), transfer data besar (T1048/T1105) | Suricata + EVE *(kedua arah `100207`/`100208` terbukti)* |
-| Server SIEM | Akses tidak sah ke dashboard | UFW + log auth |
+| Windows endpoint | Encoded PowerShell execution (T1059.001) | Sysmon Event ID 1, PowerShell 4104 |
+| Windows endpoint | System command discovery (T1082) | Sysmon Event ID 1 |
+| Network | Port scanning / service discovery (T1046), large data transfer (T1048/T1105) | Suricata + EVE *(both directions `100207`/`100208` proven)* |
+| SIEM server | Unauthorized dashboard access | UFW + auth logs |
 
 ---
 
-## 7. Batasan
+## 7. Limitations
 
-- Single-node (bukan cluster) — tidak ada redundansi.
-- Sertifikat dashboard self-signed (normal untuk lab).
-- Alert yang muncul pada 24 jam pertama berasal dari aktivitas administratif, bukan serangan terarah.
-- Tidak ada segmentasi VLAN; isolasi bergantung pada virtual network host.
+- Single-node (not a cluster) — no redundancy.
+- Self-signed dashboard certificate (normal for a lab).
+- Alerts in the first 24 hours came from administrative activity, not targeted attacks.
+- No VLAN segmentation; isolation relies on the host virtual network.
 
 ---
 
-⬅️ [Kembali ke README](../README.md) · ➡️ [02 · Instalasi Wazuh Server](02-instalasi-wazuh-server.md)
+⬅️ [Back to README](../README.md) · ➡️ [02 · Wazuh Server Installation](02-instalasi-wazuh-server.md)

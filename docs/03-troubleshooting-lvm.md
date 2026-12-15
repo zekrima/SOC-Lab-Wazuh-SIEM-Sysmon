@@ -1,12 +1,12 @@
-# 03 · Troubleshooting: Disk Penuh & Ekspansi LVM
+# 03 · Troubleshooting: Full Disk & LVM Expansion
 
-Studi kasus paling instruktif pada Phase 1: instalasi SIEM gagal **bukan** karena konfigurasi, tetapi karena alokasi storage default Ubuntu Server.
+The most instructive case study in Phase 1: the SIEM installation failed **not** because of configuration, but because of Ubuntu Server's default storage allocation.
 
 ---
 
-## 1. Gejala
+## 1. Symptoms
 
-Instalasi `wazuh-install.sh -a` berhenti tepat sebelum selesai:
+The `wazuh-install.sh -a` installation stopped just before completion:
 
 ```text
 15/12/2026 02:39:39 INFO: Starting Filebeat installation.
@@ -16,11 +16,11 @@ Instalasi `wazuh-install.sh -a` berhenti tepat sebelum selesai:
 15/12/2026 02:41:47 INFO: --- Removing existing Wazuh installation ---
 ```
 
-![Dashboard gagal dipasang](../images/05-install-gagal-no-space.png)
+![Dashboard installation failed](../images/05-install-gagal-no-space.png)
 
-Installer melakukan **rollback otomatis** — manager, indexer, dan filebeat yang sudah terpasang ikut dihapus. Ini penting: kegagalan di tahap akhir bukan berarti harus mengulang dari nol, tetapi seluruh komponen memang dibersihkan.
+The installer performed an **automatic rollback** — the manager, indexer, and Filebeat components that had already been installed were removed as well. This matters: a failure at the final stage does not mean starting over from scratch is required, but all components are indeed cleaned up.
 
-Pesan sebenarnya ada di log verbose:
+The actual message was in the detailed log:
 
 ```text
 Error writing to file - write (28: No space left on device)
@@ -36,20 +36,20 @@ lsblk
 sudo vgdisplay
 ```
 
-Temuan:
+Findings:
 
-| Observasi | Nilai |
+| Observation | Value |
 | :--- | :--- |
 | Virtual disk `sda` | **50 GB** |
-| Logical volume root `ubuntu--vg-ubuntu--lv` | **24 GB** |
-| Free PE / Size pada Volume Group | **±24 GB tidak terpakai** |
-| Pemakaian root saat gagal | ~100% |
+| Root logical volume `ubuntu--vg-ubuntu--lv` | **24 GB** |
+| Free PE / Size in the Volume Group | **±24 GB unused** |
+| Root usage at failure | ~100% |
 
-**Akar masalah:** Ubuntu Server installer (subiquity) dengan skema LVM default hanya mengalokasikan sebagian disk ke root LV dan menyisakan sisanya sebagai free extent. Wazuh All-in-One butuh ±20–25 GB hanya untuk paket + index, sehingga 24 GB tidak cukup.
+**Root cause:** The Ubuntu Server installer (subiquity), with the default LVM layout, allocates only part of the disk to the root LV and leaves the rest as free extents. An all-in-one Wazuh deployment needs ±20–25 GB for packages and indexes alone, so 24 GB is not enough.
 
 ---
 
-## 3. Perbaikan (Live, Tanpa Reboot)
+## 3. Fix (Live, Without Reboot)
 
 ```bash
 # 1. Perluas logical volume memakai seluruh free extent
@@ -62,13 +62,13 @@ sudo resize2fs /dev/ubuntu-vg/ubuntu-lv
 df -h /
 ```
 
-Hasil: root menjadi **48 GB** dengan **±36 GB** tersedia.
+Result: root became **48 GB** with **±36 GB** available.
 
-> `lvextend` aman dilakukan saat sistem berjalan. `resize2fs` untuk ext4 mendukung *online resize* (fs dapat di-*mount* saat diperbesar). Tidak perlu live USB atau rescue mode.
+> `lvextend` is safe to run while the system is running. `resize2fs` for ext4 supports *online resize* (the filesystem can stay mounted while it is enlarged). No live USB or rescue mode is needed.
 
 ---
 
-## 4. Instalasi Ulang
+## 4. Reinstallation
 
 ```bash
 sudo apt clean
@@ -76,12 +76,12 @@ sudo rm -f ~/wazuh-install-files.tar
 sudo bash ./wazuh-install.sh -a
 ```
 
-![Reinstall setelah cleanup](../images/06-reinstall-setelah-cleanup.png)
-![Instalasi selesai](../images/07-install-services-selesai.png)
+![Reinstall after cleanup](../images/06-reinstall-setelah-cleanup.png)
+![Installation complete](../images/07-install-services-selesai.png)
 
 ---
 
-## 5. Verifikasi Akhir
+## 5. Final Verification
 
 ```bash
 df -h /
@@ -89,7 +89,7 @@ sudo systemctl is-active wazuh-indexer wazuh-manager wazuh-dashboard
 free -h
 ```
 
-Semua service mengembalikan `active`, dan instalasi berakhir dengan:
+All services returned `active`, and the installation ended with:
 
 ```text
 INFO: Wazuh dashboard installation finished.
@@ -99,22 +99,22 @@ INFO: The filebeat.yml file has been updated to use the Filebeat Keystore userna
 
 ---
 
-## 6. Pencegahan
+## 6. Prevention
 
-Saat instalasi Ubuntu Server, pilih **"Use an entire disk"** *tanpa* LVM, atau jika memakai LVM:
+During Ubuntu Server installation, select **"Use an entire disk"** *without* LVM, or if using LVM:
 
-1. Setelah instalasi selesai dan sebelum memasang aplikasi berat, jalankan `lvextend -l +100%FREE` + `resize2fs`.
-2. Sisakan minimal 20 GB untuk stack Wazuh all-in-one.
-3. Untuk produksi, pisahkan `/var/lib/wazuh-indexer` ke volume sendiri agar pertumbuhan index tidak memenuhi root.
-
----
-
-## 7. Pelajaran
-
-- Baca **log verbose**, bukan hanya output stdout installer — pesan `dashboard failed` tidak menunjukkan penyebab sebenarnya.
-- Kegagalan installer yang melakukan rollback menghapus semua komponen; jangan menduga hanya satu paket yang gagal.
-- `df -h` sebelum instalasi adalah kebiasaan wajib, bukan opsional.
+1. After installation completes and before installing heavy applications, run `lvextend -l +100%FREE` + `resize2fs`.
+2. Reserve at least 20 GB for the all-in-one Wazuh stack.
+3. In production, move `/var/lib/wazuh-indexer` to its own volume so index growth does not fill root.
 
 ---
 
-⬅️ [02 · Instalasi Wazuh](02-instalasi-wazuh-server.md) · ➡️ [04 · Hardening UFW](04-hardening-ufw.md)
+## 7. Lessons Learned
+
+- Read the **detailed log**, not just the installer's stdout — the `dashboard failed` message does not show the actual cause.
+- An installer failure that rolls back removes all components; do not assume only one package failed.
+- Running `df -h` before installation is a mandatory habit, not an optional one.
+
+---
+
+⬅️ [02 · Wazuh Installation](02-instalasi-wazuh-server.md) · ➡️ [04 · UFW Hardening](04-hardening-ufw.md)

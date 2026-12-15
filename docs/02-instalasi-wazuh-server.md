@@ -1,30 +1,30 @@
-# 02 · Instalasi Wazuh Server (All-in-One)
+# 02 · Wazuh Server Installation (All-in-One)
 
-Target: satu VM Ubuntu Server 24.04 LTS menjadi **Wazuh Manager + Indexer + Filebeat + Dashboard** versi **4.14.11**.
+Target: a single Ubuntu Server 24.04 LTS VM running **Wazuh Manager + Indexer + Filebeat + Dashboard** version **4.14.11**.
 
 ---
 
-## 1. Prasyarat
+## 1. Prerequisites
 
-| Komponen | Minimum | Dipakai di lab |
+| Component | Minimum | Used in the lab |
 | :--- | :--- | :--- |
 | vCPU | 4 | 4 |
-| RAM | 8 GB | 8 GB (`7.8Gi` terbaca) |
-| Disk | 50 GB | 50 GB (root LVM 48 GB setelah perbaikan) |
+| RAM | 8 GB | 8 GB (`7.8Gi` detected) |
+| Disk | 50 GB | 50 GB (root LVM 48 GB after remediation) |
 | OS | Ubuntu 22.04/24.04 LTS | Ubuntu Server 24.04 LTS |
 
-> Wazuh Indexer (Java) adalah komponen paling rakus resource. Kurang dari 8 GB RAM akan menyebabkan instalasi gagal atau service sering restart.
+> Wazuh Indexer (Java) is the most resource-hungry component. Less than 8 GB of RAM will cause the installation to fail or the services to restart frequently.
 
 ---
 
-## 2. Persiapan Sistem
+## 2. System Preparation
 
 ```bash
 sudo apt update && sudo apt upgrade -y
 sudo apt install -y curl wget gnupg apt-transport-https lsb-release
 ```
 
-Verifikasi kapasitas **sebelum** instalasi — langkah ini yang mencegah kegagalan pada [Tahap 3](03-troubleshooting-lvm.md):
+Verify capacity **before** installation — this is the step that prevents the failure in [Stage 3](03-troubleshooting-lvm.md):
 
 ```bash
 df -h /
@@ -33,11 +33,11 @@ sudo vgdisplay     # cek "Free PE / Size"
 free -h
 ```
 
-![Pre-check konektivitas dan disk](../images/04-precheck-konektivitas-dan-disk.png)
+![Connectivity and disk pre-check](../images/04-precheck-konektivitas-dan-disk.png)
 
 ---
 
-## 3. Unduh Installation Assistant
+## 3. Download the Installation Assistant
 
 ```bash
 curl -sO https://packages.wazuh.com/4.14/wazuh-install.sh
@@ -45,21 +45,21 @@ ls -lh wazuh-install.sh
 head -n 3 wazuh-install.sh
 ```
 
-![Unduh installer](../images/01-install-wazuh-start.png)
+![Download the installer](../images/01-install-wazuh-start.png)
 
-**Kesalahan yang pernah terjadi:** menulis `wazuh-installer.sh` (dengan `-er`) → server membalas `HTTP/2 403`. Nama berkas yang benar adalah `wazuh-install.sh`.
+**Mistake made earlier:** typing `wazuh-installer.sh` (with `-er`) → the server responded with `HTTP/2 403`. The correct filename is `wazuh-install.sh`.
 
 ---
 
-## 4. Eksekusi Instalasi
+## 4. Run the Installation
 
 ```bash
 sudo bash ./wazuh-install.sh -a
 ```
 
-Arti flag `-a` (all-in-one): memasang **indexer, manager, filebeat, dashboard** pada satu host, sekaligus membuat sertifikat dan kredensial internal.
+Meaning of the `-a` flag (all-in-one): installs the **indexer, manager, filebeat, and dashboard** on a single host, and also creates the internal certificates and credentials.
 
-Progres yang normal terlihat:
+Normal progress looks like this:
 
 ```text
 INFO: Starting Wazuh installation assistant. Wazuh version: 4.14.11
@@ -76,16 +76,16 @@ INFO: --- Wazuh server ---
 INFO: Starting the Wazuh manager installation.
 ```
 
-![Progres instalasi indexer & manager](../images/02-install-wazuh-indexer-manager.png)
-![Log instalasi berjalan](../images/03-install-wazuh-log-progress.png)
+![Indexer & manager installation progress](../images/02-install-wazuh-indexer-manager.png)
+![Installation log in progress](../images/03-install-wazuh-log-progress.png)
 
-> `INFO: Verbose logging redirected to /var/log/wazuh-install.log` — file ini **baru dibuat setelah** installer melewati tahap awal. Menjalankan `tail` terlalu dini menghasilkan `No such file or directory` (terlihat pada capture pre-check).
+> `INFO: Verbose logging redirected to /var/log/wazuh-install.log` — this file is **only created after** the installer passes its initial stage. Running `tail` too early produces `No such file or directory` (visible in the initial check screenshot).
 
 ---
 
-## 5. Kegagalan yang Terjadi
+## 5. The Failure That Occurred
 
-Pada percobaan pertama, instalasi berhenti di tahap dashboard:
+On the first attempt, installation stopped at the dashboard stage:
 
 ```text
 15/12/2026 02:40:41 INFO: Starting Wazuh dashboard installation.
@@ -94,15 +94,15 @@ Pada percobaan pertama, instalasi berhenti di tahap dashboard:
 15/12/2026 02:42:15 INFO: Installation cleaned.
 ```
 
-![Instalasi gagal karena disk penuh](../images/05-install-gagal-no-space.png)
+![Installation failed due to a full disk](../images/05-install-gagal-no-space.png)
 
-Akar masalah dan perbaikannya didokumentasikan terpisah: **[03 · Troubleshooting LVM](03-troubleshooting-lvm.md)**.
+The root cause and its remediation are documented separately: **[03 · LVM Troubleshooting](03-troubleshooting-lvm.md)**.
 
 ---
 
-## 6. Instalasi Ulang & Verifikasi
+## 6. Reinstallation & Verification
 
-Setelah LVM diperluas:
+After expanding the LVM:
 
 ```bash
 sudo apt clean
@@ -110,52 +110,52 @@ sudo rm -f ~/wazuh-install-files.tar
 sudo bash ./wazuh-install.sh -a
 ```
 
-![Reinstall setelah cleanup](../images/06-reinstall-setelah-cleanup.png)
-![Seluruh service selesai dipasang](../images/07-install-services-selesai.png)
+![Reinstall after cleanup](../images/06-reinstall-setelah-cleanup.png)
+![All services installed](../images/07-install-services-selesai.png)
 
-Verifikasi service:
+Verify the services:
 
 ```bash
 sudo systemctl status wazuh-indexer wazuh-manager wazuh-dashboard --no-pager
 ```
 
-| Service | Status | Memori (observasi) |
+| Service | Status | Memory (observed) |
 | :--- | :--- | :--- |
 | `wazuh-indexer` | `active (running)` | ±1.4 GB |
 | `wazuh-manager` | `active (running)` | ±1.1 GB |
 | `wazuh-dashboard` | `active (running)` | ±167 MB |
 
-![Service dashboard started](../images/08-dashboard-service-started.png)
-![Service indexer](../images/11-service-wazuh-indexer.png)
-![Service manager](../images/12-service-wazuh-manager.png)
-![Service dashboard](../images/13-service-wazuh-dashboard.png)
+![Dashboard service started](../images/08-dashboard-service-started.png)
+![Indexer service](../images/11-service-wazuh-indexer.png)
+![Manager service](../images/12-service-wazuh-manager.png)
+![Dashboard service](../images/13-service-wazuh-dashboard.png)
 
 ---
 
-## 7. Akses Dashboard
+## 7. Dashboard Access
 
 ```text
 https://SIEM-IP
 ```
 
-User default: `admin` (password dibuat otomatis oleh installer, tersimpan di `wazuh-install-files.tar` — **wajib dirotasi**, lihat [04 · Hardening UFW](04-hardening-ufw.md)).
+Default user: `admin` (password generated automatically by the installer and stored in `wazuh-install-files.tar` — **must be rotated**, see [04 · UFW Hardening](04-hardening-ufw.md)).
 
 ![Dashboard overview](../images/14-dashboard-overview.png)
-![Navigasi dashboard](../images/15-dashboard-menu.png)
+![Dashboard navigation](../images/15-dashboard-menu.png)
 
-> Browser akan menampilkan peringatan sertifikat karena CA-nya self-signed. Untuk lab, ini diterima; untuk produksi gunakan sertifikat dari CA internal/LetsEncrypt dengan domain valid.
-
----
-
-## 8. Checklist Pasca-Instalasi
-
-- [x] Tiga service `active (running)`
-- [x] Dashboard dapat diakses via HTTPS
-- [x] Password `admin` dirotasi
-- [x] `wazuh-install-files.tar` dihapus setelah kredensial diamankan
-- [x] UFW membuka 443/1514/1515
-- [ ] Agent group terverifikasi (lihat [09 · Evidence Matrix](09-evidence-matrix.md))
+> The browser will show a certificate warning because the CA is self-signed. For a lab this is acceptable; for production, use a certificate from an internal CA/LetsEncrypt with a valid domain.
 
 ---
 
-⬅️ [01 · Arsitektur](01-arsitektur-dan-spesifikasi.md) · ➡️ [03 · Troubleshooting LVM](03-troubleshooting-lvm.md)
+## 8. Post-Installation Checklist
+
+- [x] Three services `active (running)`
+- [x] Dashboard accessible via HTTPS
+- [x] `admin` password rotated
+- [x] `wazuh-install-files.tar` deleted after the credentials were secured
+- [x] UFW opens 443/1514/1515
+- [ ] Agent groups verified (see [09 · Evidence Matrix](09-evidence-matrix.md))
+
+---
+
+⬅️ [01 · Architecture](01-arsitektur-dan-spesifikasi.md) · ➡️ [03 · LVM Troubleshooting](03-troubleshooting-lvm.md)

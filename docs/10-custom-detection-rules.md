@@ -1,63 +1,63 @@
 # 10 · Custom Detection Rules & Endpoint Policy (Phase 2)
 
-Sepuluh rule deteksi kustom yang dipetakan ke MITRE ATT&CK, ditambah kebijakan endpoint terpusat (Sysmon + PowerShell + FIM real-time). Seluruh rule sudah dikompilasi dan dijalankan oleh `wazuh-analysisd` 4.14.11, dan sebagian sudah terbukti menghasilkan alert nyata.
+Ten custom detection rules are mapped to MITRE ATT&CK. A centralized endpoint policy is also applied through Sysmon, PowerShell, and real-time FIM. All rules have been compiled and are run by `wazuh-analysisd` 4.14.11. Five rules are proven to generate real alerts; the remaining rules have not yet triggered. On that basis, Phase 2 detection engineering is in progress, with the known gaps still recorded.
 
 ---
 
-## 1. Ringkasan
+## 1. Summary
 
-| Aspek | Nilai |
+| Aspect | Value |
 | :--- | :--- |
-| Jumlah rule | 10 (`100201`–`100210`) |
-| Level | 8 – 12 |
-| Teknik MITRE | T1078, T1110, T1110.001, T1105, T1048, T1059.001 |
-| Sumber telemetri | Windows Security, sshd, FIM/syscheck, Suricata EVE, Sysmon Event ID 1 |
-| Lokasi rule | `/var/ossec/etc/rules/local_rules.xml` |
-| Kebijakan endpoint | `/var/ossec/etc/shared/windows-endpoints/agent.conf` |
-| Berkas di repo | [`configs/local_rules.xml`](../configs/local_rules.xml) · [`configs/windows-endpoints-agent.conf`](../configs/windows-endpoints-agent.conf) |
+| Number of rules | 10 (`100201`–`100210`) |
+| Levels | 8 – 12 |
+| MITRE techniques | T1078, T1110, T1110.001, T1105, T1048, T1059.001 |
+| Telemetry sources | Windows Security, sshd, FIM/syscheck, Suricata EVE, Sysmon Event ID 1 |
+| Rule location | `/var/ossec/etc/rules/local_rules.xml` |
+| Endpoint policy | `/var/ossec/etc/shared/windows-endpoints/agent.conf` |
+| Files in the repo | [`configs/local_rules.xml`](../configs/local_rules.xml) · [`configs/windows-endpoints-agent.conf`](../configs/windows-endpoints-agent.conf) |
 
-Tema deteksi dipilih berdasarkan **tiga pola exfiltration/initial access** yang realistis di lab kecil:
+The detection themes were chosen around **three exfiltration/initial access patterns** that are realistic in a small lab:
 
-1. **Aktivitas di luar jam kerja** — login interaktif/RDP/SSH di luar 18:00–07:59 dan pada akhir pekan.
-2. **Brute force** — kegagalan login berulang, dikorelasikan dengan jendela waktu.
-3. **Pemindahan data besar** — file > 10 MB di endpoint dan flow > 10 MB di jaringan, plus utilitas transfer CLI dan PowerShell ter-encode.
+1. **Activity outside working hours** — interactive/RDP/SSH logins outside 18:00–07:59 and on weekends.
+2. **Brute force** — repeated failed logins, correlated within a time window.
+3. **Large data movement** — files > 10 MB on the endpoint and flows > 10 MB on the network, plus CLI transfer utilities and encoded PowerShell.
 
 ---
 
-## 2. Matriks Rule
+## 2. Rule Matrix
 
-| ID | Level | Skenario | Sumber | MITRE | Status uji |
+| ID | Level | Scenario | Source | MITRE | Test status |
 | :--- | :-: | :--- | :--- | :--- | :--- |
-| `100201` | 10 | Windows Interactive/RDP login di luar jam kerja | `60106` (Security 4624) | T1078 | ✅ **terbukti** |
-| `100202` | 10 | Windows Interactive/RDP login akhir pekan | `60106` | T1078 | ⏳ gate `<weekday>`; hari uji = Selasa |
-| `100203` | 10 | Linux SSH login sukses di luar jam kerja | `5715` (sshd) | T1078 | ⏳ agent Linux `002` ada; belum dipicu |
-| `100204` | 8 | Login gagal tunggal di luar jam kerja | group `authentication_failed` | T1110 | ⏳ parent `5760`/`5503` terbukti; gate `<time>` tertutup saat uji |
-| `100205` | 12 | Brute force ≥ 5× gagal / 2 menit di luar jam kerja | korelasi `100204` | T1110.001 | ⏳ butuh `100204` (jendela waktu manager) |
-| `100206` | 10 | File baru > 10 MB di endpoint (FIM) | `554` (syscheck) | T1105 | ⚠️ parent `554` terbukti, rule belum dipicu |
-| `100207` | 12 | Upload outbound > 10 MB | `86600` (Suricata flow) | T1048 | ✅ **terbukti** |
-| `100208` | 10 | Download inbound > 10 MB | `86600` (Suricata flow) | T1105 | ✅ **terbukti** |
-| `100209` | 10 | Eksekusi `curl`/`wget`/`certutil`/`bitsadmin` | `61603` (Sysmon ID 1) | T1105 | ✅ **terbukti** |
-| `100210` | 12 | PowerShell ter-encode / hidden window | `61603` (Sysmon ID 1) | T1059.001 | ✅ **terbukti** |
+| `100201` | 10 | Windows Interactive/RDP login outside working hours | `60106` (Security 4624) | T1078 | ✅ **proven** |
+| `100202` | 10 | Windows Interactive/RDP login on a weekend | `60106` | T1078 | ⏳ `<weekday>` condition; test day = Tuesday |
+| `100203` | 10 | Successful Linux SSH login outside working hours | `5715` (sshd) | T1078 | ⏳ Linux agent `002` exists; not yet triggered |
+| `100204` | 8 | Single failed login outside working hours | `authentication_failed` group | T1110 | ⏳ parent rules `5760`/`5503` proven; `<time>` condition was closed during the test |
+| `100205` | 12 | Brute force ≥ 5 failures / 2 minutes outside working hours | `100204` correlation | T1110.001 | ⏳ requires `100204` (manager time window) |
+| `100206` | 10 | New file > 10 MB on the endpoint (FIM) | `554` (syscheck) | T1105 | ⚠️ parent rule `554` proven, rule not yet triggered |
+| `100207` | 12 | Outbound upload > 10 MB | `86600` (Suricata flow) | T1048 | ✅ **proven** |
+| `100208` | 10 | Inbound download > 10 MB | `86600` (Suricata flow) | T1105 | ✅ **proven** |
+| `100209` | 10 | Execution of `curl`/`wget`/`certutil`/`bitsadmin` | `61603` (Sysmon ID 1) | T1105 | ✅ **proven** |
+| `100210` | 12 | Encoded PowerShell / hidden window | `61603` (Sysmon ID 1) | T1059.001 | ✅ **proven** |
 
-> "Terbukti" berarti alert benar-benar muncul di dashboard dengan rule ID tersebut — lihat [§6](#6-hasil-verifikasi).
+> "Proven" means an alert with that rule ID actually appeared in the dashboard — see [§6](#6-simulation--verification-results).
 
 ---
 
-## 3. Desain Rule
+## 3. Rule Design
 
-### 3.1 PCRE2, bukan regex bawaan
+### 3.1 PCRE2, not the default regex engine
 
-Seluruh field yang memakai regex diberi `type="pcre2"`:
+Every field that uses regex is given `type="pcre2"`:
 
 ```xml
 <field name="win.eventdata.commandLine" type="pcre2">(?i)(-enc|-encodedcommand|-w\s+hidden|-windowstyle\s+hidden)</field>
 ```
 
-Alasannya: engine `wazuh-analysisd` mengompilasi ulang ruleset saat start. Regex POSIX (default) tidak mendukung *lookaround*, `\s`, dan flag inline `(?i)` seperti PCRE. Tanpa `type="pcre2"`, rule bisa lolos `verify-agent-conf` tetapi tidak pernah match.
+The reason: the `wazuh-analysisd` engine recompiles the ruleset at startup. POSIX regex (the default) does not support *lookaround*, `\s`, or inline flags such as `(?i)` the way PCRE does. Without `type="pcre2"`, a rule can pass `verify-agent-conf` but will never match.
 
-### 3.2 Korelasi, bukan sekadar pencocokan tunggal
+### 3.2 Correlation, not just single-event matching
 
-Rule `100205` tidak mencari pola di log, melainkan **menghitung kemunculan rule lain**:
+Rule `100205` does not search for a pattern in the log; it **counts occurrences of another rule**:
 
 ```xml
 <rule id="100205" level="12" frequency="5" timeframe="120">
@@ -65,17 +65,17 @@ Rule `100205` tidak mencari pola di log, melainkan **menghitung kemunculan rule 
 </rule>
 ```
 
-Ini memisahkan *signal* (satu login gagal, level 8) dari *incident* (brute force, level 12) — pola yang sama dipakai ruleset bawaan Wazuh, sehingga alert tidak membanjiri analis.
+This separates a *signal* (one failed login, level 8) from an *incident* (brute force, level 12) — the same pattern used by Wazuh's built-in ruleset, so alerts do not flood the analyst.
 
-### 3.3 Konteks waktu sebagai penguat sinyal
+### 3.3 Time context as a signal enhancer
 
-`<time>18:00 - 07:59</time>` dan `<weekday>weekends</weekday>` menaikkan level alert hanya pada jam/waktu yang mencurigakan. Login yang sama pada jam kerja tidak menghasilkan alert.
+`<time>18:00 - 07:59</time>` and `<weekday>weekends</weekday>` raise the alert level only at suspicious times. The same login during working hours does not generate an alert.
 
-> **Catatan penting:** `<time>` dievaluasi memakai zona waktu **manager**, bukan endpoint. Jika manager berjalan di UTC sementara aktivitas lab di WIB (UTC+7), jendela 18:00–07:59 bergeser 7 jam. Verifikasi dengan `timedatectl` sebelum mengandalkan rule berbasis waktu.
+> **Important note:** `<time>` is evaluated using the **manager's** timezone, not the endpoint's. If the manager runs on UTC while lab activity is in WIB (UTC+7), the 18:00–07:59 window shifts by 7 hours. Verify with `timedatectl` before relying on time-based rules.
 
 ---
 
-## 4. Kebijakan Endpoint Terpusat
+## 4. Centralized Endpoint Policy
 
 `/var/ossec/etc/shared/windows-endpoints/agent.conf`:
 
@@ -105,11 +105,11 @@ Ini memisahkan *signal* (satu login gagal, level 8) dari *incident* (brute force
 </agent_config>
 ```
 
-FIM `realtime="yes"` pada `Downloads` dan `Public` dipilih karena kedua direktori itu jalur paling umum untuk *dropper* dan unduhan pengguna. `check_all="yes"` diperlukan agar atribut ukuran ikut dilaporkan — rule `100206` mencocokkan string `Size: <angka>` dari event syscheck.
+Real-time FIM (`realtime="yes"`) on `Downloads` and `Public` was chosen because both directories are common paths for *droppers* and user downloads. `check_all="yes"` is required so the size attribute is reported — rule `100206` matches the `Size: <number>` string from the syscheck event.
 
-### 4.1 Channel `Security`: dari override lokal menjadi terpusat
+### 4.1 The `Security` Channel: From Local Override to Centralized
 
-Awalnya blok `agent.conf` di atas **tidak** mengoleksi channel `Security`, sehingga event `4624` tidak pernah sampai ke manager dan rule `100201`/`100202` akan dorman. Karena itu channel tersebut pertama kali diaktifkan langsung di `ossec.conf` endpoint (`C:\Program Files (x86)\ossec-agent\ossec.conf`) sebagai *override* lokal — dan dengan cara itulah rule `100201` terbukti menyala (§6.2):
+Initially, the `agent.conf` block above did **not** collect the `Security` channel, so event `4624` never reached the manager and rules `100201`/`100202` could not trigger. The channel was therefore first enabled directly in the endpoint's `ossec.conf` (`C:\Program Files (x86)\ossec-agent\ossec.conf`) as a local *override* — and that is how rule `100201` was proven to trigger (§6.2):
 
 ```xml
 <localfile>
@@ -118,7 +118,7 @@ Awalnya blok `agent.conf` di atas **tidak** mengoleksi channel `Security`, sehin
 </localfile>
 ```
 
-Prosedur override lokal yang dijalankan di endpoint (elevated):
+Local override procedure run on the endpoint (elevated):
 
 ```powershell
 Copy-Item "C:\Program Files (x86)\ossec-agent\ossec.conf" `
@@ -127,14 +127,14 @@ Copy-Item "C:\Program Files (x86)\ossec-agent\ossec.conf" `
 Restart-Service WazuhSvc
 ```
 
-Dua catatan teknis dari penerapan nyata:
+Two technical notes from the real deployment:
 
-1. **Tulis file sebagai ASCII tanpa BOM.** Wazuh agent menolak `ossec.conf` ber-BOM dengan `ERROR: (1226): Error reading XML file ... line 0`. `Out-File`/`Set-Content` di PowerShell 5.1 menulis UTF-8 BOM secara default — gunakan `[IO.File]::WriteAllText($path, $xml, [Text.ASCIIEncoding]::new())`.
-2. **Override lokal adalah utang teknis, bukan solusi akhir.** Konfigurasi lokal tidak terkelola terpusat dan akan hilang bila agent di-reinstall.
+1. **Write the file as ASCII without a BOM.** The Wazuh agent rejects a BOM-marked `ossec.conf` with `ERROR: (1226): Error reading XML file ... line 0`. `Out-File`/`Set-Content` in PowerShell 5.1 write a UTF-8 BOM by default — use `[IO.File]::WriteAllText($path, $xml, [Text.ASCIIEncoding]::new())`.
+2. **A local override is technical debt, not the final solution.** Local configuration is not centrally managed and will be lost if the agent is reinstalled.
 
-**Status terkini: sudah terpusat.** `windows-endpoints/agent.conf` di manager kini memuat blok `Security` sebagai entri pertama (capture [`33`](../images/33-windows-endpoints-agent-conf.png); isi lengkapnya di [`configs/windows-endpoints-agent.conf`](../configs/windows-endpoints-agent.conf)), dan `verify-agent-conf` melaporkan OK untuk ketiga grup (capture [`32`](../images/32-verify-agent-conf-ok.png)). Dokumentasi Part 2 menyatakan entri duplikat `Security` pada `ossec.conf` lokal ThinkBook telah dihapus untuk menghilangkan `WARNING: (1958): Log file 'Security' is duplicated`, dan agent memang tercatat *stopped → started* pukul 16:02 sesudah perubahan kebijakan ([`36`](../images/36-thinkbook-agent-restart-events.png)) — penghapusan itu sendiri belum dibuktikan capture `ossec.log`, jadi bila warning duplikasi muncul lagi, periksa blok lokalnya terlebih dahulu.
+**Current status: centralized.** The manager's `windows-endpoints/agent.conf` now contains the `Security` block as its first entry (screenshot [`33`](../images/33-windows-endpoints-agent-conf.png); full contents in [`configs/windows-endpoints-agent.conf`](../configs/windows-endpoints-agent.conf)), and `verify-agent-conf` reports OK for all three groups (screenshot [`32`](../images/32-verify-agent-conf-ok.png)). The Part 2 documentation states that the duplicate `Security` entry in the ThinkBook's local `ossec.conf` has been removed to eliminate `WARNING: (1958): Log file 'Security' is duplicated`, and the agent was indeed recorded as *stopped → started* at 16:02 after the policy change (screenshot [`36`](../images/36-thinkbook-agent-restart-events.png)) — the removal itself has not been proven with an `ossec.log` screenshot, so if the duplication warning appears again, check the local block first.
 
-Verifikasi bahwa channel benar-benar dibaca (`C:\Program Files (x86)\ossec-agent\ossec.log`):
+Verification that the channel is actually being read (`C:\Program Files (x86)\ossec-agent\ossec.log`):
 
 ```text
 INFO: (1951): Analyzing event log: 'Security'
@@ -142,7 +142,7 @@ INFO: (1951): Analyzing event log: 'Security'
 
 ---
 
-## 5. Prosedur Penerapan
+## 5. Deployment Procedure
 
 ```bash
 # 1. Backup konfigurasi lama
@@ -163,15 +163,15 @@ sudo systemctl restart wazuh-manager
 sudo systemctl status wazuh-manager --no-pager
 ```
 
-Urutan ini penting: `wazuh-analysisd -t` mengompilasi seluruh ruleset **sebelum** service di-restart. Jika satu tag salah, validasi gagal dan manager tetap berjalan dengan ruleset lama — bukan mati total.
+This order matters: `wazuh-analysisd -t` compiles the entire ruleset **before** the service is restarted. If one tag is wrong, validation fails and the manager keeps running with the old ruleset — rather than going down entirely.
 
 ---
 
-## 6. Simulasi & Hasil Verifikasi
+## 6. Simulation & Verification Results
 
-Seluruh pengujian dilakukan **dari sisi endpoint** Windows 11 (`ThinkBook`) — tidak ada injeksi event atau perubahan rule di server Wazuh untuk memancing alert.
+All testing was performed **from the endpoint side**, on the Windows 11 endpoint (`ThinkBook`) — no event injection or rule changes on the Wazuh server were used to elicit alerts.
 
-### 6.1 Simulasi Sysmon → `100209` / `100210`
+### 6.1 Sysmon Simulation → `100209` / `100210`
 
 ```powershell
 # 1. File 12 MB di folder Downloads -> target rule 100206
@@ -185,15 +185,15 @@ $payload = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes("Write-Ou
 powershell.exe -EncodedCommand $payload
 ```
 
-**Daftar rule yang termuat di manager** — 10 rule dengan grup `local,soc_lab,custom_rules`, semuanya bertanda MITRE:
+**Rules loaded on the manager** — 10 rules in the `local,soc_lab,custom_rules` groups, all tagged with MITRE:
 
-![Daftar custom rules](../images/18-custom-rules-list.png)
+![Custom rules list](../images/18-custom-rules-list.png)
 
-**Alert nyata di dashboard** — 8 event, termasuk dua rule kustom dan satu rule bawaan level 15:
+**Real alerts in the dashboard** — 8 events, including two custom rules and one built-in level 15 rule:
 
-![Alert custom rules](../images/19-custom-rule-alerts.png)
+![Custom rule alerts](../images/19-custom-rule-alerts.png)
 
-| Waktu | Rule | Level | Deskripsi | Sumber |
+| Time | Rule | Level | Description | Source |
 | :--- | :-: | :-: | :--- | :--- |
 | 13:39:09 | `92213` | 15 | Executable file dropped in folder commonly used by malware | Sysmon FileCreate |
 | 13:39:09 | `100210` | 12 | SOC Critical: Encoded or Hidden PowerShell Execution | Sysmon ID 1 |
@@ -202,15 +202,15 @@ powershell.exe -EncodedCommand $payload
 
 **Threat Hunting per agent** — filter `agent.id: 001`:
 
-![Threat hunting agent](../images/20-threat-hunting-agent.png)
+![Threat hunting by agent](../images/20-threat-hunting-agent.png)
 
-**Pengulangan uji** — filter `rule.id: 100210` memperlihatkan rule menyala konsisten di setiap eksekusi, berdampingan dengan `92213` (level 15) dan `92058`:
+**Repeat testing** — the `rule.id: 100210` filter shows the alert triggered consistently on every execution, alongside `92213` (level 15) and `92058`:
 
-![Timeline custom rules](../images/23-custom-rules-timeline.png)
+![Custom rules timeline](../images/23-custom-rules-timeline.png)
 
-### 6.2 Simulasi logon interaktif → `100201`
+### 6.2 Interactive Logon Simulation → `100201`
 
-Rule `100201` tidak bisa dipancing dengan menulis log, karena `if_sid 60106` hanya bereaksi pada event `4624` asli dari Windows Security. Yang dilakukan:
+Rule `100201` cannot be triggered artificially by writing a log entry, because `if_sid 60106` only reacts to a real `4624` event from Windows Security. What was done:
 
 ```powershell
 # user sementara + logon interaktif nyata (CreateProcessWithLogonW -> LogonType 2)
@@ -219,90 +219,90 @@ $cred = New-Object System.Management.Automation.PSCredential($user, (ConvertTo-S
 Start-Process -FilePath "$env:windir\System32\cmd.exe" -ArgumentList '/c','ping -n 15 127.0.0.1 >nul' -Credential $cred -WindowStyle Hidden
 ```
 
-Event yang dihasilkan (dibaca langsung dari channel `Security`): `4624`, `LogonType=2`, `targetUserName=soc_lab_test`, `SourceIP=::1` pada **14:15:45 WIB**.
+Event generated (read directly from the `Security` channel): `4624`, `LogonType=2`, `targetUserName=soc_lab_test`, `SourceIP=::1` at **14:15:45 WIB**.
 
-Karena manager berjalan pada **UTC**, waktu tersebut setara **07:15 UTC** — masih di dalam jendela `<time>18:00 - 07:59</time>`. Alert pun muncul:
+Because the manager runs on **UTC**, that time is equivalent to **07:15 UTC** — still inside the `<time>18:00 - 07:59</time>` window. The alert therefore appeared:
 
 ![Rule 100201 alert](../images/22-rule-100201-logon-alert.png)
 
-| Waktu (WIB) | Rule | Level | Deskripsi |
+| Time (WIB) | Rule | Level | Description |
 | :--- | :-: | :-: | :--- |
 | 14:15:45 | `100201` | 10 | SOC Alert: Windows Interactive/RDP Login Outside Working Hours by soc_lab_test on ThinkBook |
 | 14:15:57 | `60111` | 8 | User account disabled or deleted |
 | 14:15:57 | `60160` | 5 | Domain Users Group Changed |
 
-> Dua alert terakhir adalah *noise* yang memang diharapkan dari pembuatan lalu penghapusan user sementara. Ini justru menunjukkan koleksi channel `Security` berjalan penuh, bukan hanya untuk satu event ID.
+> The last two alerts are the expected *noise* from creating and then deleting the temporary user. This shows that `Security` channel collection works in full, not just for one event ID.
 
-Setelah capture diambil, user `soc_lab_test` dihapus dan `ossec.conf.bak-*` disimpan sebagai jalur rollback.
+After the screenshot was taken, the `soc_lab_test` user was deleted and `ossec.conf.bak-*` was kept as a rollback path to the original state.
 
-### 6.3 FIM real-time → parent rule `554`
+### 6.3 Real-Time FIM → Parent Rule `554`
 
-`agent.conf` grup `windows-endpoints` sudah diterima endpoint: FIM melaporkan aktivitas pada `Downloads` tanpa konfigurasi tambahan di sisi agent.
+The `windows-endpoints` group `agent.conf` has been received by the endpoint: FIM reports activity in `Downloads` with no additional agent-side configuration.
 
 ![FIM recent events](../images/21-fim-events-downloads.png)
 
-| Waktu | Path | Aksi | Rule | Level |
+| Time | Path | Action | Rule | Level |
 | :--- | :--- | :--- | :-: | :-: |
 | 14:00:06 | `c:\users\zekrima\downloads\wazuh_custom_detection_policies.docx` | added | `554` | 5 |
 | 14:00:06 | `c:\users\zekrima\downloads\wazuh_custom_detection_policies.docx` | modified | `550` | 7 |
 | 14:00:05 | `c:\users\zekrima\downloads\unconfirmed 3951.crdownload` | modified / deleted | `550` / `553` | 7 |
 | 14:00:04 | `c:\users\zekrima\downloads\762a85f7-....tmp` | deleted | `553` | 7 |
 
-Ini membuktikan dua hal: **kebijakan grup benar-benar sampai ke agent**, dan **FIM real-time menyala**. Namun rule `100206` sendiri belum match, karena berkas uji hanya 41 KB — jauh di bawah ambang 10 MB (`Size: [1-9]\d{7,}`). Jadi status `100206` adalah **parent terbukti, rule belum terpicu**, bukan "FIM tidak bekerja".
+This proves two things: **the group policy really reached the agent**, and **real-time FIM works**. Rule `100206` itself did not match, however, because the test file was only 41 KB — well below the 10 MB threshold (`Size: [1-9]\d{7,}`). The status of `100206` is therefore **parent rule proven, rule not yet triggered**, not "FIM is not working".
 
-### 6.4 Suricata flow → `100207` (sensor Linux)
+### 6.4 Suricata Flow → `100207` (Linux Sensor)
 
-Dari VM sensor (`suricata`, agent `002`), transfer berkas 12 MB via `scp` ke manager (`SIEM-IP:22`) memicu rule outbound **dua kali** — bukti pertama pipeline jaringan yang utuh:
+From the sensor VM (`suricata`, agent `002`), a 12 MB file transfer via `scp` to the manager (`SIEM-IP:22`) triggered the outbound rule **twice** — the first evidence of a complete network processing path:
 
 ```bash
 dd if=/dev/urandom of=/tmp/test_12MB.bin bs=1M count=12 status=none
 scp /tmp/test_12MB.bin sistema@SIEM-IP:/tmp/uploaded_12MB.bin
 ```
 
-![Rule 100207 menyala dari sensor](../images/31-rule-100207-outbound-alert.png)
+![Rule 100207 triggered from the sensor](../images/31-rule-100207-outbound-alert.png)
 
-| Waktu (dashboard) | Rule | Level | Deskripsi |
+| Time (dashboard) | Rule | Level | Description |
 | :--- | :-: | :-: | :--- |
 | 15:25:15 | `100207` | 12 | Large Outbound Data Upload (> 10 MB) from `SENSOR-IP` to `SIEM-IP`:22 |
-| 15:25:31 | `100207` | 12 | (sama) |
-| 15:26:56 | `86601` | 3 | Suricata: Alert - SURICATA STREAM excessive retransmissions (bawaan) |
+| 15:25:31 | `100207` | 12 | (same) |
+| 15:26:56 | `86601` | 3 | Suricata: Alert - SURICATA STREAM excessive retransmissions (built-in) |
 
-`100207` match pada `flow.bytes_toserver` event EVE (`86600`), jadi rantai Suricata → `eve.json` → agent `002` → manager → ruleset terbukti end-to-end untuk outbound. Arah inbound menyusul sedetik kemudian: `100208` tercatat pukul 15:28:02 untuk transfer balik 12 MB yang sama — tepat setelah capture pertama diambil (15:28:01), sehingga baru terlihat pada penyaringan ulang ([`37`](../images/37-rule-100208-inbound-alert.png); detail di [11 §7](11-suricata-linux-sensor.md)).
+`100207` matches on the EVE event's `flow.bytes_toserver` (`86600`), so the Suricata → `eve.json` → agent `002` → manager → ruleset chain is proven end to end for the outbound direction. The inbound direction followed one second later: `100208` was recorded at 15:28:02 for the same session's 12 MB return transfer — just after the first screenshot was taken (15:28:01) — and became visible on re-filtering ([`37`](../images/37-rule-100208-inbound-alert.png); details in [11 §7](11-suricata-linux-sensor.md)).
 
-### Interpretasi
+### Interpretation
 
-1. **Rantai Sysmon → Wazuh terbukti end-to-end.** Rule `92213` (level 15) adalah ruleset bawaan Wazuh yang hanya bisa menyala jika event Sysmon *file create* benar-benar sampai ke manager. Ini menutup keraguan pada Phase 1 yang hanya berbekal bukti "agent active".
-2. **Lima rule kustom menyala tanpa penyesuaian.** `100201`, `100207`, `100208`, `100209`, dan `100210` match dari telemetri endpoint/sensor asli, menandakan regex PCRE2, nama field (`win.eventdata.*`, `flow.*`), dan `if_sid` yang dipilih sudah benar.
-3. **Level alert proporsional.** PowerShell ter-encode dan logon di luar jam kerja mendapat level 12/10 (medium–high), sedangkan event administratif seperti pembuatan user tetap level 5–8.
-4. **Gate waktu bekerja dua arah.** `100201` menyala pada 07:15 UTC karena berada di luar jam kerja; logon yang sama pada jam kerja tidak menghasilkan alert. Sebaliknya `100202` diam karena harinya Selasa — bukti bahwa `<weekday>` benar-benar dievaluasi, bukan diabaikan.
-5. **Baris "custom rules" tidak lagi sekadar klaim konfigurasi.** Semua bukti di atas berasal dari event yang dibuat endpoint, bukan dari injeksi di server.
+1. **The Sysmon → Wazuh chain is proven end to end.** Rule `92213` (level 15) is part of Wazuh's built-in ruleset and can only trigger if a Sysmon *file creation* event actually reaches the manager. This closes the Phase 1 uncertainty, which rested only on "agent active" evidence.
+2. **Five custom rules triggered without adjustment.** `100201`, `100207`, `100208`, `100209`, and `100210` matched on real endpoint/sensor telemetry, indicating that the PCRE2 regexes, field names (`win.eventdata.*`, `flow.*`), and chosen `if_sid` values are correct.
+3. **Alert levels are proportionate.** Encoded PowerShell and logons outside working hours received levels 12/10 (medium–high), while administrative events such as user creation stayed at levels 5–8.
+4. **The time condition works in both directions.** `100201` triggered at 07:15 UTC because it was outside working hours; the same logon during working hours would not generate an alert. Conversely, `100202` stayed silent because the day was Tuesday — evidence that `<weekday>` is actually evaluated, not ignored.
+5. **The "custom rules" line is no longer just a configuration claim.** All of the evidence above comes from events generated by the endpoint, not from injection on the server.
 
 ---
 
-## 7. Keterbatasan & Catatan Teknis
+## 7. Limitations & Technical Notes
 
-| Hal | Dampak | Tindakan |
+| Item | Impact | Action |
 | :--- | :--- | :--- |
-| Channel `Security` kini dikoleksi terpusat via `agent.conf` | Bila blok lokal masih ada, event dapat terkirim ganda (`WARNING (1958)`) | Pastikan blok lokal di `ossec.conf` endpoint benar-benar terhapus; verifikasi via `ossec.log` |
-| `100202` belum menyala | Gate `<weekday>weekends</weekday>`; hari uji = Selasa | Ulangi simulasi logon pada Sabtu/Minggu, atau uji 2 menit dengan `<weekday>` sementara lalu kembalikan |
-| Agent Linux kini ada (`002`, grup `linux-sensor`) | Rule `100203`–`100205` masih dorman karena belum dipicu | Uji login SSH sukses/gagal dari endpoint, verifikasi parent rule |
-| Forwarding EVE kedua arah terbukti | `100207` & `100208` menyala; tersisa visibilitas mirror satu NIC | Buktikan mode mirror/span bila ingin cakupan antar-VM — lihat [11](11-suricata-linux-sensor.md) |
-| FIM aktif, `100206` belum terpicu | Ambang 10 MB belum terlewati (berkas uji 41 KB) | Ulangi `fsutil file createnew` 12 MB, tunggu event `554` |
-| Zona waktu manager | `<time>` bisa bergeser | Samakan TZ manager dengan waktu aktivitas |
-| Threshold 10 MB | Bisa memicu alert pada unduhan sah (ISO, installer) | Sesuaikan ke 50–100 MB bila noise meningkat |
+| The `Security` channel is now collected centrally via `agent.conf` | If the local block is still present, events may be sent twice (`WARNING (1958)`) | Confirm the local block in the endpoint `ossec.conf` is actually removed; verify via `ossec.log` |
+| `100202` not yet triggered | `<weekday>weekends</weekday>` gate; test day = Tuesday | Repeat the logon simulation on Saturday/Sunday, or test for 2 minutes with a temporary `<weekday>` and then restore it |
+| A Linux agent now exists (`002`, `linux-sensor` group) | Rules `100203`–`100205` not yet triggered | Test successful/failed SSH logins from the endpoint, verify the parent rules |
+| EVE forwarding proven in both directions | Rules `100207` & `100208` triggered ✅; single-NIC mirror visibility remains the limit | Prove mirror/span mode if inter-VM coverage is wanted — see [11](11-suricata-linux-sensor.md) |
+| FIM active, `100206` not yet triggered | The 10 MB threshold was not exceeded (test file 41 KB) | Repeat `fsutil file createnew` at 12 MB, wait for the `554` event |
+| Manager timezone | `<time>` can shift | Align the manager TZ with activity time |
+| 10 MB threshold | Can trigger alerts on legitimate downloads (ISOs, installers) | Adjust to 50–100 MB if noise increases |
 
-> Rule `100202` sengaja tidak diubah hanya agar bisa dipamerkan hari ini. Mengubah `<weekday>` sementara akan menghasilkan screenshot yang *terlihat* benar tetapi tidak mewakili konfigurasi yang benar-benar berjalan — lebih baik statusnya jujur ⏳ sampai akhir pekan.
+> Rule `100202` was deliberately not changed just so it could be shown today. Temporarily changing `<weekday>` would produce a screenshot that *looks* correct but does not represent the configuration actually deployed — an honest ⏳ status until the weekend is better.
 
 ---
 
-## 8. Pelajaran
+## 8. Lessons Learned
 
-- **Validasi ≠ berfungsi.** `wazuh-analysisd -t` hanya membuktikan XML valid. Rule baru benar-benar terbukti setelah ada alert dengan ID tersebut di dashboard.
-- **Field name adalah sumber kegagalan tersembunyi.** `win.eventdata.*` hanya terisi jika decoder Windows eventchannel memproses event; salah satu titik salah dan rule diam selamanya.
-- **Uji dengan serangan mini, bukan asumsi.** Tiga perintah PowerShell di atas cukup untuk memisahkan "rule salah" dari "telemetri tidak sampai".
-- **Uji dari sumber aslinya.** Rule berbasis `4624` tidak bisa dibuktikan dengan `wazuh-logtest` yang mengabaikan jam manager, dan tidak etis "dipancing" dengan mengubah rule di server. Logon interaktif sungguhan di endpoint menghasilkan bukti yang sama kuatnya tanpa menyentuh produksi.
-- **Telemetri yang benar bisa tetap tidak match.** FIM menyala, event `554` masuk, tetapi `100206` diam karena ambang ukuran tidak terlewati. "Tidak ada alert" bukan otomatis berarti "rule rusak" — periksa parent rule-nya dulu.
-- **Deteksi berlapis butuh dependensi yang eksplisit.** Menulis rule Suricata sebelum EVE terbukti diteruskan adalah utang teknis — dicatat, bukan diklaim selesai. Utang itu kini lunas untuk **kedua arah** (`100207` + `100208` terbukti).
+- **Validation ≠ working.** `wazuh-analysisd -t` only proves the XML is valid. A rule is only truly proven once an alert with that ID appears in the dashboard.
+- **Field names are a hidden source of failure.** `win.eventdata.*` is only populated if the Windows event channel decoder processes the event; one wrong dot and the rule will never trigger.
+- **Test with small-scale attack simulation, not assumptions.** The three PowerShell commands above are enough to separate "rule is wrong" from "telemetry is not arriving".
+- **Test from the original source.** A `4624`-based rule cannot be proven with `wazuh-logtest`, which ignores the manager clock, and it is not ethical to trigger it "artificially" by changing the rule on the server. A real interactive logon on the endpoint produces evidence of the same strength without touching production.
+- **Correct telemetry can still fail to match.** FIM triggered and the `554` event arrived, but `100206` stayed silent because the size threshold was not exceeded. "No alert" does not automatically mean "rule is broken" — check its parent rule first.
+- **Layered detection needs explicit dependencies.** Writing Suricata rules before EVE forwarding was proven is technical debt — recorded, not claimed as complete. That debt is now paid for **both directions** (`100207` + `100208` proven).
 
 ---
 

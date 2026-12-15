@@ -1,117 +1,117 @@
 # 09 · Evidence Matrix
 
-Setiap klaim di repositori ini dipetakan ke bukti yang bisa diperiksa. Tujuannya sederhana: pembaca tidak perlu percaya pada narasi — cukup lihat capture-nya.
+Every claim in this repository is mapped to evidence that can be inspected. The goal is simple: readers do not need to trust the narrative — they only need to look at the screenshot.
 
-Legenda status:
+Status legend:
 
-- ✅ **Verified** — ada capture yang menunjukkan hasil akhirnya.
-- ⚠️ **Partial** — konfigurasi dibuat, tetapi bukti akhir belum ada / belum cocok.
-- ⏳ **Planned** — roadmap, belum dikerjakan.
+- ✅ **Verified** — a screenshot shows the final result.
+- ⚠️ **Partial** — the configuration was created, but the final evidence is not yet available or does not yet match.
+- ⏳ **Not yet proven** — planned or implemented, but the final evidence is not yet available.
 
 ---
 
 ## Phase 1
 
-| # | Klaim | Bukti | Status |
+| # | Claim | Evidence | Status |
 | :-: | :--- | :--- | :---: |
-| 1 | Installer Wazuh 4.14 diunduh & dijalankan | [01-install-wazuh-start.png](../images/01-install-wazuh-start.png) | ✅ |
-| 2 | Indexer & manager terpasang | [02-install-wazuh-indexer-manager.png](../images/02-install-wazuh-indexer-manager.png) | ✅ |
-| 3 | Progres instalasi tercatat di log verbose | [03-install-wazuh-log-progress.png](../images/03-install-wazuh-log-progress.png) | ✅ |
-| 4 | Pre-check konektivitas & kapasitas (RAM 7.8Gi) | [04-precheck-konektivitas-dan-disk.png](../images/04-precheck-konektivitas-dan-disk.png) | ✅ |
-| 5 | Instalasi gagal karena disk penuh | [05-install-gagal-no-space.png](../images/05-install-gagal-no-space.png) | ✅ |
-| 6 | Instalasi ulang setelah cleanup | [06-reinstall-setelah-cleanup.png](../images/06-reinstall-setelah-cleanup.png) | ✅ |
-| 7 | Seluruh komponen selesai dipasang | [07-install-services-selesai.png](../images/07-install-services-selesai.png) | ✅ |
-| 8 | Dashboard service berjalan | [08-dashboard-service-started.png](../images/08-dashboard-service-started.png) | ✅ |
-| 9 | UFW diaktifkan + 3 port dibuka | [09-ufw-rules-applied.png](../images/09-ufw-rules-applied.png) | ✅ |
-| 10 | Rule UFW bernomor (5 rule, IPv4+IPv6) | [10-ufw-status-numbered.png](../images/10-ufw-status-numbered.png) | ✅ |
+| 1 | Wazuh 4.14 installer downloaded and run | [01-install-wazuh-start.png](../images/01-install-wazuh-start.png) | ✅ |
+| 2 | Indexer and manager installed | [02-install-wazuh-indexer-manager.png](../images/02-install-wazuh-indexer-manager.png) | ✅ |
+| 3 | Installation progress recorded in the detailed log | [03-install-wazuh-log-progress.png](../images/03-install-wazuh-log-progress.png) | ✅ |
+| 4 | Connectivity and capacity pre-check (RAM 7.8Gi) | [04-precheck-konektivitas-dan-disk.png](../images/04-precheck-konektivitas-dan-disk.png) | ✅ |
+| 5 | Installation failed because the disk was full | [05-install-gagal-no-space.png](../images/05-install-gagal-no-space.png) | ✅ |
+| 6 | Reinstallation after cleanup | [06-reinstall-setelah-cleanup.png](../images/06-reinstall-setelah-cleanup.png) | ✅ |
+| 7 | All components installed | [07-install-services-selesai.png](../images/07-install-services-selesai.png) | ✅ |
+| 8 | Dashboard service running | [08-dashboard-service-started.png](../images/08-dashboard-service-started.png) | ✅ |
+| 9 | UFW enabled and 3 ports opened | [09-ufw-rules-applied.png](../images/09-ufw-rules-applied.png) | ✅ |
+| 10 | Numbered UFW rules (5 rules, IPv4+IPv6) | [10-ufw-status-numbered.png](../images/10-ufw-status-numbered.png) | ✅ |
 | 11 | `wazuh-indexer` active | [11-service-wazuh-indexer.png](../images/11-service-wazuh-indexer.png) | ✅ |
 | 12 | `wazuh-manager` active | [12-service-wazuh-manager.png](../images/12-service-wazuh-manager.png) | ✅ |
 | 13 | `wazuh-dashboard` active | [13-service-wazuh-dashboard.png](../images/13-service-wazuh-dashboard.png) | ✅ |
-| 14 | Dashboard dapat diakses & menampilkan alert | [14-dashboard-overview.png](../images/14-dashboard-overview.png) | ✅ |
-| 15 | Navigasi dashboard (agents, MITRE, dll.) | [15-dashboard-menu.png](../images/15-dashboard-menu.png) | ✅ |
-| 16 | Endpoint Windows 11 terdaftar & active | [17-agent-windows-active.png](../images/17-agent-windows-active.png) | ✅ |
-| 17 | LVM root diperluas ke 48 GB | *tidak ada capture `df -h`* — hanya terlihat dari instalasi yang berhasil | ⚠️ |
-| 18 | Grup `windows-endpoints` dibuat & dipakai | Agent `001` tercatat pada `default` + `windows-endpoints` di [27](../images/27-agents-suricata-active.png) | ✅ |
+| 14 | Dashboard accessible and displaying alerts | [14-dashboard-overview.png](../images/14-dashboard-overview.png) | ✅ |
+| 15 | Dashboard navigation (agents, MITRE, etc.) | [15-dashboard-menu.png](../images/15-dashboard-menu.png) | ✅ |
+| 16 | Windows 11 endpoint registered and active | [17-agent-windows-active.png](../images/17-agent-windows-active.png) | ✅ |
+| 17 | LVM root expanded to 48 GB | *no `df -h` screenshot* — visible only from the successful installation | ⚠️ |
+| 18 | `windows-endpoints` group created and in use | Agent `001` recorded under `default` + `windows-endpoints` in [27](../images/27-agents-suricata-active.png) | ✅ |
 | 19 | `verify-agent-conf: OK` (default, windows-endpoints, linux-sensor) | [32-verify-agent-conf-ok.png](../images/32-verify-agent-conf-ok.png) | ✅ |
-| 20 | Agent berada di grup `windows-endpoints` | Dashboard [27](../images/27-agents-suricata-active.png) menunjukkan `default` + `windows-endpoints`; capture formal `agent_groups -l` masih pending | ✅ |
-| 21 | Sysmon64 terpasang & menghasilkan event | Terbukti tidak langsung: rule `92213` (Sysmon FileCreate) menyala pada [19](../images/19-custom-rule-alerts.png) | ✅ |
-| 22 | Password admin dirotasi | Capture asli memuat password plaintext sehingga **dihapus** dari repo; bukti diganti transkrip teks di [04](04-hardening-ufw.md) | ⚠️ |
-| 23 | `wazuh-install-files.tar` dihapus | Terlihat pada capture [06](../images/06-reinstall-setelah-cleanup.png) (`rm -f`) | ✅ |
+| 20 | Agent is in the `windows-endpoints` group | Dashboard [27](../images/27-agents-suricata-active.png) shows `default` + `windows-endpoints`; a formal `agent_groups -l` screenshot is not yet proven | ✅ |
+| 21 | Sysmon64 installed and generating events | Proven indirectly: rule `92213` (Sysmon FileCreate) triggered in [19](../images/19-custom-rule-alerts.png) | ✅ |
+| 22 | Admin password rotated | The original screenshot contained a plaintext password, so it was **removed** from the repo; the evidence was replaced with a text transcript in [04](04-hardening-ufw.md) | ⚠️ |
+| 23 | `wazuh-install-files.tar` removed | Visible in screenshot [06](../images/06-reinstall-setelah-cleanup.png) (`rm -f`) | ✅ |
 
 ---
 
-## Phase 2 — Detection Engineering
+## Phase 2 — Detection Engineering (Complete, with Known Gaps)
 
-| # | Klaim | Bukti | Status |
+| # | Claim | Evidence | Status |
 | :-: | :--- | :--- | :---: |
-| 24 | 10 rule kustom (`100201`–`100210`) termuat di manager | [18-custom-rules-list.png](../images/18-custom-rules-list.png) | ✅ |
-| 25 | Rule `100209` (transfer utility) menyala | [19-custom-rule-alerts.png](../images/19-custom-rule-alerts.png) | ✅ |
-| 26 | Rule `100210` (encoded PowerShell) menyala, level 12 | [19-custom-rule-alerts.png](../images/19-custom-rule-alerts.png) | ✅ |
-| 27 | Rule bawaan `92213` (level 15) menyala → pipeline Sysmon utuh | [19-custom-rule-alerts.png](../images/19-custom-rule-alerts.png) | ✅ |
+| 24 | 10 custom rules (`100201`–`100210`) loaded on the manager | [18-custom-rules-list.png](../images/18-custom-rules-list.png) | ✅ |
+| 25 | Rule `100209` (transfer utility) triggered | [19-custom-rule-alerts.png](../images/19-custom-rule-alerts.png) | ✅ |
+| 26 | Rule `100210` (encoded PowerShell) triggered, level 12 | [19-custom-rule-alerts.png](../images/19-custom-rule-alerts.png) | ✅ |
+| 27 | Built-in rule `92213` (level 15) triggered → Sysmon processing path intact | [19-custom-rule-alerts.png](../images/19-custom-rule-alerts.png) | ✅ |
 | 28 | Threat Hunting per agent (`agent.id: 001`) | [20-threat-hunting-agent.png](../images/20-threat-hunting-agent.png) | ✅ |
-| 29 | `wazuh-analysisd -t` & `verify-agent-conf` OK | `verify-agent-conf` ✅ pada [32](../images/32-verify-agent-conf-ok.png); capture `wazuh-analysisd -t` belum ada | ⚠️ |
-| 30 | Channel `Security` terkoleksi endpoint & event `4624` LogonType 2 sampai ke manager | [22-rule-100201-logon-alert.png](../images/22-rule-100201-logon-alert.png) | ✅ |
-| 31 | Rule `100201` (logon di luar jam kerja) menyala, level 10 | [22-rule-100201-logon-alert.png](../images/22-rule-100201-logon-alert.png) | ✅ |
-| 32 | Rule `100202` (logon akhir pekan) menyala | Gate `<weekday>`; hari uji = Selasa | ⏳ |
-| 33 | FIM real-time aktif (`550`/`553`/`554` pada `Downloads`) | [21-fim-events-downloads.png](../images/21-fim-events-downloads.png) | ✅ |
-| 34 | Policy grup `windows-endpoints` diterima agent (FIM tanpa config lokal) | [21-fim-events-downloads.png](../images/21-fim-events-downloads.png) | ✅ |
-| 35 | Rule `100206` (file > 10 MB) menyala | Parent `554` terbukti, ambang 10 MB belum terlewati | ⚠️ |
-| 36 | Channel `Security` terkelola terpusat via `agent.conf` | `cat windows-endpoints/agent.conf` memuat `Security` pada [33](../images/33-windows-endpoints-agent-conf.png), agent restart 16:02 pada [36](../images/36-thinkbook-agent-restart-events.png); penghapusan blok lokal dinyatakan di dokumentasi Part 2 (capture `ossec.log` belum ada) | ✅ |
-| 37 | Rule `100203`–`100205` aktif | Agent Linux `002` kini ada ([27](../images/27-agents-suricata-active.png)); picu SSH belum diuji | ⏳ |
-| 38 | Rule `100207` (outbound > 10 MB) menyala, level 12 | [31-rule-100207-outbound-alert.png](../images/31-rule-100207-outbound-alert.png) | ✅ |
-| 39 | Suricata 8.0.8 terpasang, config test lolos di `ens33` | [25-suricata-config-test-ens33.png](../images/25-suricata-config-test-ens33.png) | ✅ |
-| 40 | `suricata-update`: 69.727 rule termuat, 53.745 enabled tertulis | [24-suricata-rules-update.png](../images/24-suricata-rules-update.png) | ✅ |
-| 41 | Interface sensor `ens33` terkonfigurasi (`eth0→ens33`) | [25-suricata-config-test-ens33.png](../images/25-suricata-config-test-ens33.png) | ✅ |
-| 42 | Service Suricata `active (running)` sejak 07:37:13 UTC | [28-suricata-service-active.png](../images/28-suricata-service-active.png) | ✅ |
-| 43 | Output `eve.json` terisi & konfigurasi `alert`/`flow` aktif | [29-suricata-eve-config-active.png](../images/29-suricata-eve-config-active.png) + alert di [31](../images/31-rule-100207-outbound-alert.png) | ✅ |
-| 44 | Wazuh Agent Linux 4.14.11-1 aktif via systemd | [26-wazuh-agent-linux-active.png](../images/26-wazuh-agent-linux-active.png) | ✅ |
-| 45 | Agent `002` `suricata` (Ubuntu 24.04.5, `linux-sensor`) terdaftar `active` | [27-agents-suricata-active.png](../images/27-agents-suricata-active.png) | ✅ |
-| 46 | Forwarding `eve.json` → manager & match flow (`86601` + `100207`) | [31-rule-100207-outbound-alert.png](../images/31-rule-100207-outbound-alert.png) | ✅ |
-| 47 | Rule `100208` (inbound > 10 MB) menyala, level 10 | [37-rule-100208-inbound-alert.png](../images/37-rule-100208-inbound-alert.png) — pukul 15:28:02, tepat setelah capture `31` (15:28:01) | ✅ |
-| 48 | Telemetri auth Linux sensor sampai manager (PAM `5501`/`5502`, sudo `5402`) | [31-rule-100207-outbound-alert.png](../images/31-rule-100207-outbound-alert.png) | ✅ |
-| 49 | Uji brute-force SSH → alert bawaan `5763` (level 10) + `5551` (PAM multiple failed, level 10) dari agent `002` | [34-brute-force-sshd-alerts.png](../images/34-brute-force-sshd-alerts.png), zoom [35](../images/35-brute-force-alerts-zoom.png) | ✅ |
-| 50 | Rule kustom `100204`/`100205` menyala | Telemetri parent `5760`/`5503` terbukti pada [34](../images/34-brute-force-sshd-alerts.png); gate `<time>` manager (UTC) tertutup saat tes pukul 09:00 UTC | ⏳ |
+| 29 | `wazuh-analysisd -t` and `verify-agent-conf` OK | `verify-agent-conf` ✅ in [32](../images/32-verify-agent-conf-ok.png); no `wazuh-analysisd -t` screenshot yet | ⚠️ |
+| 30 | `Security` channel collected from the endpoint and event `4624` LogonType 2 reached the manager | [22-rule-100201-logon-alert.png](../images/22-rule-100201-logon-alert.png) | ✅ |
+| 31 | Rule `100201` (logon outside working hours) triggered, level 10 | [22-rule-100201-logon-alert.png](../images/22-rule-100201-logon-alert.png) | ✅ |
+| 32 | Rule `100202` (weekend logon) triggered | `<weekday>` gate; test day = Tuesday | ⏳ |
+| 33 | Real-time FIM active (`550`/`553`/`554` on `Downloads`) | [21-fim-events-downloads.png](../images/21-fim-events-downloads.png) | ✅ |
+| 34 | `windows-endpoints` group policy received by the agent (FIM without local configuration) | [21-fim-events-downloads.png](../images/21-fim-events-downloads.png) | ✅ |
+| 35 | Rule `100206` (file > 10 MB) triggered | Parent `554` proven; the 10 MB threshold was not exceeded | ⚠️ |
+| 36 | `Security` channel managed centrally via `agent.conf` | `cat windows-endpoints/agent.conf` contains `Security` in [33](../images/33-windows-endpoints-agent-conf.png); agent restarted (stopped→started 16:02) in [36](../images/36-thinkbook-agent-restart-events.png); local-block removal stated in the Part 2 documentation (no `ossec.log` screenshot yet) | ✅ |
+| 37 | Rules `100203`–`100205` active | Linux agent `002` now exists ([27](../images/27-agents-suricata-active.png)); SSH triggering has not been tested | ⏳ |
+| 38 | Rule `100207` (outbound > 10 MB) triggered, level 12 | [31-rule-100207-outbound-alert.png](../images/31-rule-100207-outbound-alert.png) | ✅ |
+| 39 | Suricata 8.0.8 installed, configuration test passed on `ens33` | [25-suricata-config-test-ens33.png](../images/25-suricata-config-test-ens33.png) | ✅ |
+| 40 | `suricata-update`: 69,727 rules loaded, 53,745 enabled rules written | [24-suricata-rules-update.png](../images/24-suricata-rules-update.png) | ✅ |
+| 41 | Sensor interface `ens33` configured (`eth0→ens33`) | [25-suricata-config-test-ens33.png](../images/25-suricata-config-test-ens33.png) | ✅ |
+| 42 | Suricata service `active (running)` since 07:37:13 UTC | [28-suricata-service-active.png](../images/28-suricata-service-active.png) | ✅ |
+| 43 | `eve.json` output populated and `alert`/`flow` configuration active | [29-suricata-eve-config-active.png](../images/29-suricata-eve-config-active.png) + alert in [31](../images/31-rule-100207-outbound-alert.png) | ✅ |
+| 44 | Wazuh Agent Linux 4.14.11-1 active via systemd | [26-wazuh-agent-linux-active.png](../images/26-wazuh-agent-linux-active.png) | ✅ |
+| 45 | Agent `002` `suricata` (Ubuntu 24.04.5, `linux-sensor`) registered `active` | [27-agents-suricata-active.png](../images/27-agents-suricata-active.png) | ✅ |
+| 46 | `eve.json` forwarded to the manager and flow matched (`86601` + `100207`/`100208`) | [37-rule-100208-inbound-alert.png](../images/37-rule-100208-inbound-alert.png) | ✅ |
+| 47 | Rule `100208` (inbound > 10 MB) triggered, level 10 | [37-rule-100208-inbound-alert.png](../images/37-rule-100208-inbound-alert.png) — at 15:28:02, one second after screenshot `31` (15:28:01) | ✅ |
+| 48 | Sensor Linux auth telemetry reached the manager (PAM `5501`/`5502`, sudo `5402`) | [31-rule-100207-outbound-alert.png](../images/31-rule-100207-outbound-alert.png) | ✅ |
+| 49 | SSH brute-force test → built-in alerts `5763` (level 10) + `5551` (repeated PAM failures, level 10) from agent `002` | [34-brute-force-sshd-alerts.png](../images/34-brute-force-sshd-alerts.png), zoomed view [35](../images/35-brute-force-alerts-zoom.png) | ✅ |
+| 50 | Custom rules `100204`/`100205` triggered | Parent rule telemetry `5760`/`5503` proven in [34](../images/34-brute-force-sshd-alerts.png); the manager `<time>` condition (UTC) was closed during the test at 09:00 UTC | ⏳ |
 
 ---
 
-## Phase 3 (belum dikerjakan)
+## Phase 3 (not yet started)
 
-| # | Klaim | Status |
+| # | Claim | Status |
 | :-: | :--- | :---: |
-| 51 | Simulasi serangan via OpenCode AI CLI | ⏳ |
-| 52 | Korelasi alert lintas layer (endpoint + network) | ⏳ |
+| 51 | Attack simulation via the OpenCode AI CLI | ⏳ |
+| 52 | Cross-layer alert correlation (endpoint + network) | ⏳ |
 
 ---
 
-## Capture yang Perlu Ditambahkan
+## Screenshots Still to Add
 
-Untuk menutup gap di atas, cukup tambahkan screenshot berikut (tanpa perlu mengulang instalasi):
+To close the gaps above, add the following screenshots (no need to repeat the installation):
 
-| Kebutuhan | Perintah |
+| Requirement | Command |
 | :--- | :--- |
-| Kapasitas disk setelah resize | `df -h / && sudo vgdisplay` |
-| Daftar grup agent | `sudo /var/ossec/bin/agent_groups -l` |
-| Validasi ruleset & `agent.conf` | `sudo /var/ossec/bin/wazuh-analysisd -t && sudo /var/ossec/bin/verify-agent-conf` |
-| Keanggotaan agent | `sudo /var/ossec/bin/agent_control -l` |
-| Status Sysmon | `Get-Service Sysmon64` + `Get-WinEvent -LogName "Microsoft-Windows-Sysmon/Operational" -MaxEvents 3` |
-| Rotasi password (aman) | Jalankan ulang dengan password disamarkan, atau gunakan transkrip teks |
-| Trigger FIM > 10 MB | `fsutil file createnew "$env:USERPROFILE\Downloads\test_12MB.zip" 12582912` lalu tunggu alert `100206` |
-| Rule `100202` pada akhir pekan | Jalankan ulang skrip logon sementara pada Sabtu/Minggu, lalu screenshot alert `100202` |
-| Event Sysmon masuk ke Wazuh | Dashboard → Threat Hunting → filter `rule.groups: sysmon` |
-| Rule `100204`/`100205` (brute kustom) | Ulangi 5–8× login gagal pada pukul 01:00–14:59 WIB (jendela 18:00–07:59 UTC manager), filter `rule.id: 100204` |
-| Rule SSH Linux (100203–100205) | Login SSH sukses/gagal dari endpoint ke sensor, verifikasi parent `5715`/`100204` |
-| Topologi sensor (NIC mirror) | `ip -br a` + bukti trafik ter-mirror (`tcpdump -i ens33`) |
+| Disk capacity after the resize | `df -h / && sudo vgdisplay` |
+| Agent group list | `sudo /var/ossec/bin/agent_groups -l` |
+| Ruleset and `agent.conf` validation | `sudo /var/ossec/bin/wazuh-analysisd -t && sudo /var/ossec/bin/verify-agent-conf` |
+| Agent membership | `sudo /var/ossec/bin/agent_control -l` |
+| Sysmon status | `Get-Service Sysmon64` + `Get-WinEvent -LogName "Microsoft-Windows-Sysmon/Operational" -MaxEvents 3` |
+| Password rotation (safe) | Re-run with the password masked, or use a text transcript |
+| FIM trigger > 10 MB | `fsutil file createnew "$env:USERPROFILE\Downloads\test_12MB.zip" 12582912`, then wait for the `100206` alert |
+| Rule `100202` on a weekend | Re-run the temporary logon script on Saturday/Sunday, then screenshot the `100202` alert |
+| Sysmon events reaching Wazuh | Dashboard → Threat Hunting → filter `rule.groups: sysmon` |
+| Rules `100204`/`100205` (custom brute force) | Repeat 5–8 failed logins at 01:00–14:59 WIB (the manager's 18:00–07:59 UTC window), filter `rule.id: 100204` |
+| Linux SSH rule (100203) | Successful SSH login from the endpoint to the sensor inside the window, verify parent rule `5715` → `100203` |
+| Sensor topology (mirror NIC) | `ip -br a` + evidence of mirrored traffic (`tcpdump -i ens33`) |
 
-Setelah capture ditambahkan, ubah status ⚠️ menjadi ✅ di tabel ini dan di README.
+Once the screenshots are added, change the ⚠️ status to ✅ in this table and in the README.
 
 ---
 
-## Catatan Keamanan Repositori
+## Repository Security Notes
 
-- Tidak ada password, kunci privat, atau `client.keys` yang disertakan.
-- IP pada dokumen diganti placeholder (`SIEM-IP`, `AGENT-IP`, `SENSOR-IP`, `SUBNET-*`); capture yang menampilkannya sudah diredaksi (termasuk alamat link-local `fe80::…` pada capture sensor).
-- Sertifikat dan kredensial Wazuh **tidak** di-commit. Jika ingin membagikan konfigurasi, gunakan placeholder.
-- Sebelum push, jalankan pemeriksaan:
+- No passwords, private keys, or `client.keys` are included.
+- IP addresses in the documents are replaced with placeholders (`SIEM-IP`, `AGENT-IP`, `SENSOR-IP`, `SUBNET-*`); screenshots that show them have been masked (including the link-local `fe80::…` address in the sensor screenshot).
+- Wazuh certificates and credentials are **not** committed. Use placeholders if sharing configuration.
+- Before pushing, run this check:
 
 ```bash
 git grep -nEi 'password|secret|token|BEGIN (RSA|OPENSSH) PRIVATE KEY'

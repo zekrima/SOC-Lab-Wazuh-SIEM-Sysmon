@@ -1,27 +1,27 @@
-# 08 · Roadmap Phase 2 & 3
+# 08 · Phase 2 & 3 Roadmap
 
-Phase 1 selesai: SIEM hidup, firewall aktif, endpoint terpantau. Berikut rencana lanjutan beserta **kriteria selesai** yang dapat diverifikasi — bukan sekadar daftar keinginan.
+Phase 1 is complete: the SIEM is running, the firewall is active, and the endpoint is monitored. Phase 2 detection engineering is in progress: 5 of 10 custom rules are proven to have triggered an alert. Known gaps are still recorded honestly, including the remaining rules that have not yet triggered and Suricata still using a single NIC without a mirror. This document contains verifiable completion criteria, not just a wish list.
 
 ---
 
-## Phase 2 — Network Visibility & Detection Engineering
+## Phase 2 — Network Visibility and Detection Engineering (in progress)
 
-### 2.1 Deploy `ubuntu-suricata` — ✅ terpasang & terbukti (kedua arah)
+### 2.1 Deploy `ubuntu-suricata` — ✅ installed & proven (both directions)
 
-Detail implementasi: **[11 · Suricata Network Sensor & Linux Agent](11-suricata-linux-sensor.md)**.
+Implementation details: **[11 · Suricata Network Sensor & Linux Agent](11-suricata-linux-sensor.md)**.
 
-| Langkah | Perintah / Aksi | Kriteria Selesai | Status |
+| Step | Command / Action | Completion Criteria | Status |
 | :--- | :--- | :--- | :---: |
-| Provision VM | Ubuntu Server, 2 vCPU / 2 GB, 2 NIC (management + mirror) | `ip a` menunjukkan dua interface | ⚠️ 2 CPU terbukti (`suricata -T`); hanya `ens33` (+`lo`) yang terlihat — NIC mirror belum terbukti |
-| Instal Suricata | Suricata `8.0.8 RELEASE` | Versi terbukti dari output `suricata -T` | ✅ (perintah instalasi tidak ter-capture) |
-| Update ruleset | `sudo suricata-update` | Ruleset tertulis & enabled | ✅ 69.727 termuat, **53.745 enabled** |
-| Konfigurasi interface | `interface: ens33` di `/etc/suricata/suricata.yaml` (`sed eth0→ens33`) | `suricata -T -c ...` valid | ✅ config test lolos, 0 rules failed |
-| Jalankan service | `sudo systemctl enable --now suricata` | `active (running)` | ✅ `active (running)` sejak 07:37:13 UTC, PID 27865 |
-| Verifikasi EVE | `tail -f /var/log/suricata/eve.json` | Muncul event `flow`/`alert` | ✅ Event flow terbukti sampai ke dashboard (`100207` + `86601`); perintah `tail` di luar frame capture |
+| VM provisioning | Ubuntu Server, 2 vCPU / 2 GB, 2 NICs (management and mirror) | `ip a` shows two interfaces | ⚠️ 2 CPUs proven (`suricata -T`); only `ens33` (+`lo`) is visible — mirror NIC not yet proven |
+| Install Suricata | Suricata `8.0.8 RELEASE` | Version proven from `suricata -T` output | ✅ (no screenshot of the installation command) |
+| Ruleset update | `sudo suricata-update` | Ruleset written & active | ✅ 69,727 loaded, **53,745 active** |
+| Interface configuration | `interface: ens33` in `/etc/suricata/suricata.yaml` (`sed eth0→ens33`) | `suricata -T -c ...` is valid | ✅ configuration test passed, 0 rules failed |
+| Run the service | `sudo systemctl enable --now suricata` | `active (running)` | ✅ `active (running)` since 07:37:13 UTC, PID 27865 |
+| Verify EVE | `tail -f /var/log/suricata/eve.json` | `flow`/`alert` events appear | ✅ Flow events proven through to the dashboard (`100207`/`100208` + `86601`); the `tail` command is outside the screenshot frame |
 
-### 2.2 Integrasi ke Wazuh — ✅ SELESAI
+### 2.2 Wazuh Integration — ✅ COMPLETE
 
-Salinan referensi target: [`configs/linux-sensor-agent.conf`](../configs/linux-sensor-agent.conf) (nama grup aktual: `linux-sensor`, tunggal).
+Target reference copy: [`configs/linux-sensor-agent.conf`](../configs/linux-sensor-agent.conf) (actual group name: `linux-sensor`, singular).
 
 ```xml
 <!-- /var/ossec/etc/shared/linux-sensor/agent.conf -->
@@ -37,35 +37,35 @@ Salinan referensi target: [`configs/linux-sensor-agent.conf`](../configs/linux-s
 </agent_config>
 ```
 
-Kriteria selesai: alert Suricata muncul di dashboard dengan `decoder.name: json` dan rule ID Suricata. **Terpenuhi kedua arah**: transfer 12 MB via `scp` memicu `100207` (outbound, level 12) dan `100208` (inbound, level 10) dari agent `002` — lihat [11 §7](11-suricata-linux-sensor.md).
+Completion criteria: a Suricata alert appears in the dashboard with `decoder.name: json` and a Suricata rule ID. **Met in both directions**: a 12 MB transfer via `scp` triggered `100207` (outbound, level 12) and `100208` (inbound, level 10) from agent `002` — see [11 §7](11-suricata-linux-sensor.md).
 
-### 2.3 Custom Detection Rules (`local_rules.xml`) — ✅ SELESAI
+### 2.3 Custom Rules (`local_rules.xml`) — ✅ COMPLETE
 
-10 rule (`100201`–`100210`) sudah termuat di manager dan terdokumentasi di **[10 · Custom Detection Rules](10-custom-detection-rules.md)**.
+10 rules (`100201`–`100210`) are loaded on the manager and documented in **[10 · Custom Rules](10-custom-detection-rules.md)**.
 
-| Rule | Teknik | Sumber | Status |
+| Rule | Technique | Source | Status |
 | :--- | :--- | :--- | :--- |
-| `100201` Logon di luar jam kerja | T1078 | Security `60106` | ✅ terbukti menyala (level 10) |
-| `100209` Transfer utility CLI | T1105 | Sysmon ID 1 | ✅ terbukti menyala |
-| `100210` Encoded PowerShell | T1059.001 | Sysmon ID 1 | ✅ terbukti menyala |
-| `100202` Logon akhir pekan | T1078 | Security `60106` | ⏳ gate `<weekday>`, uji pada Sabtu/Minggu |
-| `100206` File > 10 MB (FIM) | T1105 | syscheck `554` | ⚠️ parent `554` terbukti, rule belum terpicu |
-| `100203` SSH sukses di luar jam kerja | T1078 | sshd `5715` | ⏳ agent Linux `002` ada; login sukses belum diuji picu |
-| `100204`/`100205` Gagal login & brute force | T1110/T1110.001 | sshd/PAM `5760`/`5503` | ⏳ parent telemetri terbukti (alert bawaan `5763` level 10); gate `<time>` UTC belum terpenuhi saat uji |
-| `100207` Upload outbound > 10 MB | T1048 | Suricata flow `86600` | ✅ terbukti menyala ×2 dari `scp` 12 MB (level 12) |
-| `100208` Download inbound > 10 MB | T1105 | Suricata flow `86600` | ✅ terbukti menyala (level 10, 15:28:02) |
+| `100201` Logon outside working hours | T1078 | Security `60106` | ✅ alert triggered (proven, level 10) |
+| `100209` CLI transfer utility | T1105 | Sysmon ID 1 | ✅ alert triggered (proven) |
+| `100210` Encoded PowerShell | T1059.001 | Sysmon ID 1 | ✅ alert triggered (proven) |
+| `100202` Weekend logon | T1078 | Security `60106` | ⏳ `<weekday>` condition; test on Saturday/Sunday |
+| `100206` File > 10 MB (FIM) | T1105 | syscheck `554` | ⚠️ parent rule `554` proven; this rule has not yet triggered |
+| `100203` Successful SSH outside working hours | T1078 | sshd `5715` | ⏳ Linux agent `002` exists; successful-login triggering not yet tested |
+| `100204`/`100205` Failed login & brute force | T1110/T1110.001 | sshd/PAM `5760`/`5503` | ⏳ parent telemetry proven (built-in alert `5763`, level 10); the `<time>` UTC condition was not met during testing |
+| `100207` Outbound upload > 10 MB | T1048 | Suricata flow `86600` | ✅ alert triggered ×2 from a 12 MB `scp` transfer (level 12) |
+| `100208` Inbound download > 10 MB | T1105 | Suricata flow `86600` | ✅ alert triggered (level 10, 15:28:02) |
 
-Sisa pekerjaan detection engineering:
+Remaining detection engineering work:
 
-- [x] Channel `Security` kini terpusat di `agent.conf` grup `windows-endpoints` (capture [`33`](../images/33-windows-endpoints-agent-conf.png)); sisa: pastikan blok lokal di endpoint benar-benar terhapus agar tidak ganda
-- [ ] Bukti alert `100202` dari logon pada akhir pekan
-- [ ] Bukti alert kustom `100204`/`100205` — ulangi login gagal pada pukul 01:00–14:59 WIB (jendela manager UTC); alert bawaan `5763` sudah terbukti
-- [ ] Picu `100206` dengan berkas > 10 MB
-- [ ] Rule *System Discovery* (T1082) dan *Network Service Discovery* (T1046)
-- [ ] Uji rule SSH sukses Linux (`100203`) — agent `002` sudah ada, picu login sukses dari endpoint belum dilakukan
-- [ ] `wazuh-logtest` sebagai unit test ruleset sebelum deploy
+- [x] The `Security` channel is now centralized in the `windows-endpoints` group `agent.conf` (screenshot [`33`](../images/33-windows-endpoints-agent-conf.png)); remaining: confirm the local block on the endpoint is actually removed to avoid duplication
+- [ ] Evidence of a `100202` alert from a weekend logon
+- [ ] Evidence of alerts from custom rules `100204`/`100205` — repeat failed logins between 01:00–14:59 WIB (the manager time window in UTC); built-in alert `5763` is already proven
+- [ ] Trigger `100206` with a file > 10 MB
+- [ ] *System Discovery* (T1082) and *Network Service Discovery* (T1046) rules
+- [ ] Test the successful-Linux-SSH rule (`100203`) — agent `002` already exists; successful-login triggering from an endpoint has not yet been performed
+- [ ] Use `wazuh-logtest` as a ruleset unit test before deployment
 
-Implementasi nyata (bukan contoh) ada di [`configs/local_rules.xml`](../configs/local_rules.xml):
+The real implementation (not an example) is in [`configs/local_rules.xml`](../configs/local_rules.xml):
 
 ```xml
 <rule id="100210" level="12">
@@ -77,62 +77,62 @@ Implementasi nyata (bukan contoh) ada di [`configs/local_rules.xml`](../configs/
 </rule>
 ```
 
-### 2.4 Dashboard & Reporting
+### 2.4 Dashboard and Reporting
 
-- [ ] Custom dashboard: top rules, agent health, MITRE heatmap
-- [ ] Scheduled report harian (PDF) via Wazuh reporting
-- [ ] Alerting ke email/Slack untuk level ≥ 12
+- [ ] Custom dashboard: top rules, agent health, MITRE heat map
+- [ ] Scheduled daily report (PDF) via Wazuh reporting
+- [ ] Alert delivery to email/Slack for level ≥ 12
 
 ---
 
-## Phase 3 — Purple Team Automation
+## Phase 3 — Purple Team Automation (Planned)
 
 ### 3.1 Autonomous Attack Simulation
 
-Mengganti VM Kali Linux dengan **OpenCode AI CLI** di host:
+Replace the Kali Linux VM with the **OpenCode AI CLI** on the host:
 
-| Aspek | Rencana |
+| Aspect | Plan |
 | :--- | :--- |
-| Playbook | Recon → Discovery → Execution → Persistence (terkendali) |
-| Target | `Windows_sysmon` (endpoint) dan `ubuntu-suricata` (jaringan) |
-| Guardrail | Seluruh eksekusi hanya ke IP lab; tidak ada akses internet keluar |
-| Output | Log eksekusi + timestamp untuk korelasi dengan alert Wazuh |
+| Playbook | Recon → Discovery → Execution → Persistence (controlled) |
+| Targets | `Windows_sysmon` (endpoint) and `ubuntu-suricata` (network) |
+| Guardrails | All execution only to lab IPs; no outbound internet access |
+| Output | Execution log + timestamps for correlation with Wazuh alerts |
 
-Kriteria selesai: satu skenario menghasilkan alert di **dua** sumber (Sysmon + Suricata) dengan timestamp berdekatan, terbukti di dashboard.
+Completion criteria: one scenario generates alerts from **two** sources (Sysmon + Suricata) with close timestamps, proven in the dashboard.
 
 ### 3.2 Detection Coverage Matrix
 
-- [ ] Petakan teknik MITRE yang disimulasikan → rule yang menyala
-- [ ] Hitung *coverage percentage* per tactic
-- [ ] Dokumentasikan gap (teknik tanpa rule)
+- [ ] Map simulated MITRE techniques → rules that triggered an alert
+- [ ] Calculate *coverage percentage* per tactic
+- [ ] Document gaps (techniques without rules)
 
 ### 3.3 Active Response
 
-- [ ] Isolasi endpoint via `firewall-drop` saat rule level tinggi
-- [ ] Verifikasi bahwa isolasi tidak memutus jalur management
+- [ ] Isolate the endpoint via `firewall-drop` on a high-level rule
+- [ ] Verify that isolation does not break the management path
 
 ---
 
-## Backlog Teknis (Phase 1 Debt)
+## Remaining Technical Work (Phase 1 Debt)
 
-| Item | Prioritas | Catatan |
+| Item | Priority | Notes |
 | :--- | :--- | :--- |
-| Verifikasi ulang grup agent `windows-endpoints` | Sedang | Dashboard kini sudah menunjukkan `windows-endpoints` + `linux-sensor`; capture formal `agent_groups -s/-l` belum ada |
-| Capture `agent_groups -l` dan `verify-agent-conf` | Tinggi | Melengkapi bukti Tahap 4 |
-| Capture `df -h` sebelum & sesudah LVM | Sedang | Bukti kuantitatif resize |
-| Batasi rule UFW ke subnet lab | Sedang | Saat ini `ALLOW IN Anywhere` |
-| Sertifikat dashboard dari CA internal | Rendah | Menghilangkan peringatan browser |
-| Backup konfigurasi manager (`/var/ossec/etc`) | Sedang | Belum ada strategi backup |
+| Re-verify the `windows-endpoints` agent group | Medium | The dashboard now shows `windows-endpoints` + `linux-sensor`; no formal `agent_groups -s/-l` screenshot yet |
+| Screenshots of `agent_groups -l` and `verify-agent-conf` | High | Completes the Stage 4 evidence |
+| Screenshots of `df -h` before & after LVM | Medium | Quantitative evidence of the resize |
+| Restrict UFW rules to the lab subnet | Medium | Currently `ALLOW IN Anywhere` |
+| Dashboard certificate from an internal CA | Low | Removes the browser warning |
+| Manager configuration backup (`/var/ossec/etc`) | Medium | No backup strategy yet |
 
 ---
 
-## Definisi "Selesai" untuk Proyek Ini
+## Definition of "Done" for This Project
 
-Proyek dianggap tuntas ketika:
+The project is considered complete when:
 
-1. Tiga lapisan (endpoint, network, SIEM) saling terhubung dan terverifikasi lewat event nyata.
-2. Setiap klaim di README punya bukti capture atau output terminal.
-3. Minimal satu skenario serangan end-to-end terdokumentasi lengkap: eksekusi → alert → analisis → respons.
+1. The three layers (endpoint, network, SIEM) are connected and verified through real events.
+2. Every claim in the README has screenshot or terminal-output evidence.
+3. At least one end-to-end attack scenario is fully documented: execution → alert → analysis → response.
 
 ---
 
