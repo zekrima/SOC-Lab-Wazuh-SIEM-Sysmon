@@ -37,16 +37,19 @@ Kriteria selesai: alert Suricata muncul di dashboard dengan `decoder.name: json`
 
 | Rule | Teknik | Sumber | Status |
 | :--- | :--- | :--- | :--- |
-| `100210` Encoded PowerShell | T1059.001 | Sysmon ID 1 | ✅ terbukti menyala |
+| `100201` Logon di luar jam kerja | T1078 | Security `60106` | ✅ terbukti menyala (level 10) |
 | `100209` Transfer utility CLI | T1105 | Sysmon ID 1 | ✅ terbukti menyala |
-| `100206` File > 10 MB (FIM) | T1105 | syscheck `554` | ⚠️ belum dipicu |
-| `100201`/`100202` Logon luar jam kerja | T1078 | Security `60106` | ⏳ butuh channel Security |
+| `100210` Encoded PowerShell | T1059.001 | Sysmon ID 1 | ✅ terbukti menyala |
+| `100202` Logon akhir pekan | T1078 | Security `60106` | ⏳ gate `<weekday>`, uji pada Sabtu/Minggu |
+| `100206` File > 10 MB (FIM) | T1105 | syscheck `554` | ⚠️ parent `554` terbukti, rule belum terpicu |
 | `100203`–`100205` SSH & brute force | T1078/T1110 | sshd | ⏳ butuh agent Linux |
 | `100207`/`100208` Flow > 10 MB | T1048/T1105 | Suricata `86600` | ⏳ butuh Suricata |
 
 Sisa pekerjaan detection engineering:
 
-- [ ] Aktifkan channel `Security` pada `agent.conf` → mengaktifkan `100201`/`100202`
+- [ ] Pindahkan channel `Security` dari `ossec.conf` lokal ke `agent.conf` grup `windows-endpoints`, lalu hapus blok lokal (hindari event ganda)
+- [ ] Bukti alert `100202` dari logon pada akhir pekan
+- [ ] Picu `100206` dengan berkas > 10 MB
 - [ ] Rule *System Discovery* (T1082) dan *Network Service Discovery* (T1046)
 - [ ] Uji rule Suricata (`100207`/`100208`) setelah sensor jaringan hidup
 - [ ] `wazuh-logtest` sebagai unit test ruleset sebelum deploy

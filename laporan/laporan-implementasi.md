@@ -272,6 +272,32 @@ Rule `92213` adalah ruleset bawaan Wazuh yang hanya dapat menyala jika event Sys
 
 *Gambar 4.7 — Alert nyata dari simulasi terkendali.*
 
+**Pengujian rule `100201`.** Rule ini membutuhkan event `4624` asli, sehingga pengujian dilakukan dari sisi endpoint: channel `Security` diaktifkan pada `ossec.conf` agent, lalu dibuat logon interaktif sungguhan memakai user sementara (`soc_lab_test`) yang langsung dihapus setelahnya. Tidak ada perubahan rule atau injeksi event di server.
+
+```powershell
+New-LocalUser -Name 'soc_lab_test' -Password (ConvertTo-SecureString $pass -AsPlainText -Force)
+$cred = New-Object System.Management.Automation.PSCredential($user, (ConvertTo-SecureString $pass -AsPlainText -Force))
+Start-Process -FilePath "$env:windir\System32\cmd.exe" -ArgumentList '/c','ping -n 15 127.0.0.1 >nul' -Credential $cred
+```
+
+Hasil: event `4624` dengan `LogonType=2` pada 14:15:45 WIB (07:15 UTC, di dalam jendela `18:00–07:59` versi manager) memicu alert level 10.
+
+| Waktu (WIB) | Rule | Level | Deskripsi |
+| :--- | :-: | :-: | :--- |
+| 14:15:45 | `100201` | 10 | Windows Interactive/RDP Login Outside Working Hours by soc_lab_test on ThinkBook |
+| 14:15:57 | `60111` | 8 | User account disabled or deleted |
+| 14:15:57 | `60160` | 5 | Domain Users Group Changed |
+
+![Rule 100201 alert](../images/22-rule-100201-logon-alert.png)
+
+*Gambar 4.8 — Alert `100201` dari logon interaktif asli.*
+
+**FIM real-time.** Event `550`, `553`, dan `554` muncul pada `C:\Users\Zekrima\Downloads` — membuktikan blok `<syscheck>` dari `agent.conf` grup benar-benar diterapkan pada endpoint. Rule `100206` belum match karena berkas uji berukuran 41 KB, di bawah ambang 10 MB.
+
+![FIM events](../images/21-fim-events-downloads.png)
+
+*Gambar 4.9 — FIM real-time pada folder Downloads.*
+
 ---
 
 ## 5. Verifikasi
@@ -326,23 +352,24 @@ sudo systemctl status wazuh-indexer wazuh-manager wazuh-dashboard --no-pager
 2. Sertifikat dashboard masih **self-signed**.
 3. Rule UFW masih `ALLOW IN Anywhere`; pembatasan per-subnet direkomendasikan.
 4. Keanggotaan grup agent (`windows-endpoints`) belum terverifikasi ulang.
-5. Rule bergantung telemetri yang belum tersedia: `100201`/`100202` (channel Security belum dikoleksi), `100203`–`100205` (belum ada agent Linux), `100207`/`100208` (Suricata belum terpasang).
-6. Rule `100206` (file > 10 MB) belum terbukti menyala pada pengujian.
-7. Layer jaringan (Suricata) dan simulasi serangan belum diimplementasikan.
+5. Rule bergantung telemetri yang belum tersedia: `100202` (gate `<weekday>`, belum diuji pada akhir pekan), `100203`–`100205` (belum ada agent Linux), `100207`/`100208` (Suricata belum terpasang).
+6. Rule `100206` (file > 10 MB) belum terbukti menyala; baru parent rule `554` yang terpicu.
+7. Channel `Security` dikoleksi lewat `ossec.conf` lokal endpoint, belum terkelola terpusat via `agent.conf`.
+8. Layer jaringan (Suricata) dan simulasi serangan belum diimplementasikan.
 
 ---
 
 ## 8. Rencana Lanjutan
 
-1. **Phase 2 (lanjutan)** — Deploy `ubuntu-suricata`, integrasi `eve.json` untuk mengaktifkan rule `100207`/`100208`, serta mengaktifkan channel `Security` pada `agent.conf` untuk rule `100201`/`100202`.
+1. **Phase 2 (lanjutan)** — Deploy `ubuntu-suricata`, integrasi `eve.json` untuk mengaktifkan rule `100207`/`100208`; pindahkan blok channel `Security` dari `ossec.conf` lokal endpoint ke `agent.conf` grup agar terkelola terpusat (lalu hapus blok lokal).
 2. **Phase 3** — Simulasi serangan terkendali menggunakan OpenCode AI CLI dan korelasi alert lintas layer.
-3. **Technical debt** — verifikasi grup agent, pembatasan UFW per-subnet, backup konfigurasi manager.
+3. **Technical debt** — verifikasi grup agent, pembatasan UFW per-subnet, backup konfigurasi manager, bukti alert `100202` pada akhir pekan, dan picu `100206` dengan berkas > 10 MB.
 
 ---
 
 ## 9. Kesimpulan
 
-Phase 1 berhasil membangun fondasi SOC yang berfungsi: SIEM terpusat berjalan stabil, firewall aktif dengan port minimum, kredensial default telah dirotasi, dan endpoint Windows 11 mengirim telemetri yang terlihat sebagai alert di dashboard. Phase 2 menambahkan lapisan deteksi: sepuluh rule kustom bermitra MITRE yang dikompilasi di manager, dengan dua di antaranya terbukti menyala dari simulasi terkendali.
+Phase 1 berhasil membangun fondasi SOC yang berfungsi: SIEM terpusat berjalan stabil, firewall aktif dengan port minimum, kredensial default telah dirotasi, dan endpoint Windows 11 mengirim telemetri yang terlihat sebagai alert di dashboard. Phase 2 menambahkan lapisan deteksi: sepuluh rule kustom bermitra MITRE yang dikompilasi di manager, dengan tiga di antaranya (`100201`, `100209`, `100210`) terbukti menyala dari simulasi yang dijalankan di sisi endpoint.
 
 Nilai teknis utama proyek ini bukan pada keberhasilan instalasi, melainkan pada dokumentasi kegagalan: alokasi LVM yang tidak memadai, validasi password yang tidak lazim, dan korupsi encoding konfigurasi Windows. Ketiganya merupakan kelas masalah yang paling sering ditemui saat deployment SIEM di lingkungan nyata.
 
@@ -371,3 +398,6 @@ Nilai teknis utama proyek ini bukan pada keberhasilan instalasi, melainkan pada 
 | A17 | `18-custom-rules-list.png` | Daftar 10 custom rule + pemetaan MITRE |
 | A18 | `19-custom-rule-alerts.png` | Alert `100209`, `100210`, `92213` |
 | A19 | `20-threat-hunting-agent.png` | Threat Hunting per agent |
+| A20 | `21-fim-events-downloads.png` | FIM real-time pada `Downloads` (event `550`/`553`/`554`) |
+| A21 | `22-rule-100201-logon-alert.png` | Alert `100201` dari logon type 2 |
+| A22 | `23-custom-rules-timeline.png` | `100210` + `92213` lintas waktu |

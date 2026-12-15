@@ -108,19 +108,25 @@ Restart-Service WazuhSvc
 
 ## 6. Status Verifikasi (Penting)
 
-Pada capture dashboard, agent `001` (`ThinkBook`) masih tercatat pada grup **`default`**:
+Pada capture Phase 1, agent `001` (`ThinkBook`) masih tercatat pada grup **`default`**:
 
 ![Agent aktif, grup default](../images/17-agent-windows-active.png)
 
-Artinya: konfigurasi grup dan `agent.conf` sudah disiapkan, tetapi **keanggotaan grup belum terbukti berpindah**. Ini dicatat sebagai *known gap* dan harus diverifikasi ulang dengan:
+Namun pada Phase 2 ada bukti kuat bahwa kebijakan grup **sudah sampai** ke endpoint: FIM real-time pada `C:\Users\*\Downloads` melaporkan event `550`/`553`/`554`, padahal blok `<syscheck>` hanya ada di `windows-endpoints/agent.conf` — bukan di `ossec.conf` lokal agent.
+
+![FIM events pada Downloads](../images/21-fim-events-downloads.png)
+
+Ini menunjukkan agent praktis menerima `agent.conf` grup `windows-endpoints`, tetapi **belum diverifikasi langsung** (dashboard lama masih menampilkan `default`). Verifikasi formal tetap perlu:
 
 ```bash
 sudo /var/ossec/bin/agent_groups -s -i 001
 ```
 
-Expected setelah perbaikan: `windows-endpoints`.
+Expected: `windows-endpoints`. Status di [09 · Evidence Matrix](09-evidence-matrix.md) tetap ⚠️ sampai capture perintah ini ada.
 
 > Jangan mengklaim selesai sebelum output perintah di atas benar-benar menunjukkan grup yang dituju. Prinsip ini berlaku untuk seluruh dokumentasi di repo ini — lihat [09 · Evidence Matrix](09-evidence-matrix.md).
+
+**Catatan channel `Security`.** Channel ini diaktifkan **lokal** di `ossec.conf` endpoint (bukan lewat `agent.conf`) agar event `4624` dapat diuji. Konsekuensinya tidak terkelola terpusat dan akan hilang bila agent di-reinstall — lihat [10 · Custom Detection Rules §4.1](10-custom-detection-rules.md#41-override-lokal-channel-security).
 
 ---
 

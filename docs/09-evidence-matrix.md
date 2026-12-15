@@ -50,10 +50,15 @@ Legenda status:
 | 27 | Rule bawaan `92213` (level 15) menyala → pipeline Sysmon utuh | [19-custom-rule-alerts.png](../images/19-custom-rule-alerts.png) | ✅ |
 | 28 | Threat Hunting per agent (`agent.id: 001`) | [20-threat-hunting-agent.png](../images/20-threat-hunting-agent.png) | ✅ |
 | 29 | `wazuh-analysisd -t` & `verify-agent-conf` OK | *tidak ada capture* | ⚠️ |
-| 30 | FIM real-time aktif & rule `100206` menyala | *belum dipicu* | ⚠️ |
-| 31 | Rule `100201`/`100202` aktif | Dormant — channel `Security` belum dikoleksi | ⏳ |
-| 32 | Rule `100203`–`100205` aktif | Dormant — belum ada agent Linux | ⏳ |
-| 33 | Rule `100207`/`100208` aktif | Dormant — Suricata belum terpasang | ⏳ |
+| 30 | Channel `Security` terkoleksi endpoint & event `4624` LogonType 2 sampai ke manager | [22-rule-100201-logon-alert.png](../images/22-rule-100201-logon-alert.png) | ✅ |
+| 31 | Rule `100201` (logon di luar jam kerja) menyala, level 10 | [22-rule-100201-logon-alert.png](../images/22-rule-100201-logon-alert.png) | ✅ |
+| 32 | Rule `100202` (logon akhir pekan) menyala | Gate `<weekday>`; hari uji = Selasa | ⏳ |
+| 33 | FIM real-time aktif (`550`/`553`/`554` pada `Downloads`) | [21-fim-events-downloads.png](../images/21-fim-events-downloads.png) | ✅ |
+| 34 | Policy grup `windows-endpoints` diterima agent (FIM tanpa config lokal) | [21-fim-events-downloads.png](../images/21-fim-events-downloads.png) | ✅ |
+| 35 | Rule `100206` (file > 10 MB) menyala | Parent `554` terbukti, ambang 10 MB belum terlewati | ⚠️ |
+| 36 | Channel `Security` terkelola terpusat via `agent.conf` | Override masih lokal di endpoint | ⚠️ |
+| 37 | Rule `100203`–`100205` aktif | Dormant — belum ada agent Linux | ⏳ |
+| 38 | Rule `100207`/`100208` aktif | Dormant — Suricata belum terpasang | ⏳ |
 
 ---
 
@@ -61,9 +66,9 @@ Legenda status:
 
 | # | Klaim | Status |
 | :-: | :--- | :---: |
-| 34 | Suricata IDS berjalan & mengirim EVE JSON | ⏳ |
-| 35 | Simulasi serangan via OpenCode AI CLI | ⏳ |
-| 36 | Korelasi alert lintas layer (endpoint + network) | ⏳ |
+| 39 | Suricata IDS berjalan & mengirim EVE JSON | ⏳ |
+| 40 | Simulasi serangan via OpenCode AI CLI | ⏳ |
+| 41 | Korelasi alert lintas layer (endpoint + network) | ⏳ |
 
 ---
 
@@ -80,6 +85,7 @@ Untuk menutup gap di atas, cukup tambahkan screenshot berikut (tanpa perlu mengu
 | Status Sysmon | `Get-Service Sysmon64` + `Get-WinEvent -LogName "Microsoft-Windows-Sysmon/Operational" -MaxEvents 3` |
 | Rotasi password (aman) | Jalankan ulang dengan password disamarkan, atau gunakan transkrip teks |
 | Trigger FIM > 10 MB | `fsutil file createnew "$env:USERPROFILE\Downloads\test_12MB.zip" 12582912` lalu tunggu alert `100206` |
+| Rule `100202` pada akhir pekan | Jalankan ulang skrip logon sementara pada Sabtu/Minggu, lalu screenshot alert `100202` |
 | Event Sysmon masuk ke Wazuh | Dashboard → Threat Hunting → filter `rule.groups: sysmon` |
 
 Setelah capture ditambahkan, ubah status ⚠️ menjadi ✅ di tabel ini dan di README.

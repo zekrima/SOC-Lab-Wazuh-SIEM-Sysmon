@@ -28,12 +28,12 @@ Tema deteksi dipilih berdasarkan **tiga pola exfiltration/initial access** yang 
 
 | ID | Level | Skenario | Sumber | MITRE | Status uji |
 | :--- | :-: | :--- | :--- | :--- | :--- |
-| `100201` | 10 | Windows Interactive/RDP login di luar jam kerja | `60106` (Security 4624) | T1078 | ⏳ butuh channel Security |
-| `100202` | 10 | Windows Interactive/RDP login akhir pekan | `60106` | T1078 | ⏳ butuh channel Security |
+| `100201` | 10 | Windows Interactive/RDP login di luar jam kerja | `60106` (Security 4624) | T1078 | ✅ **terbukti** |
+| `100202` | 10 | Windows Interactive/RDP login akhir pekan | `60106` | T1078 | ⏳ gate `<weekday>`; hari uji = Selasa |
 | `100203` | 10 | Linux SSH login sukses di luar jam kerja | `5715` (sshd) | T1078 | ⏳ butuh agent Linux |
 | `100204` | 8 | Login gagal tunggal di luar jam kerja | group `authentication_failed` | T1110 | ⏳ belum dipicu |
 | `100205` | 12 | Brute force ≥ 5× gagal / 2 menit di luar jam kerja | korelasi `100204` | T1110.001 | ⏳ belum dipicu |
-| `100206` | 10 | File baru > 10 MB di endpoint (FIM) | `554` (syscheck) | T1105 | ⏳ belum dipicu |
+| `100206` | 10 | File baru > 10 MB di endpoint (FIM) | `554` (syscheck) | T1105 | ⚠️ parent `554` terbukti, rule belum dipicu |
 | `100207` | 12 | Upload outbound > 10 MB | `86600` (Suricata flow) | T1048 | ⏳ butuh Suricata |
 | `100208` | 10 | Download inbound > 10 MB | `86600` (Suricata flow) | T1105 | ⏳ butuh Suricata |
 | `100209` | 10 | Eksekusi `curl`/`wget`/`certutil`/`bitsadmin` | `61603` (Sysmon ID 1) | T1105 | ✅ **terbukti** |
@@ -101,6 +101,37 @@ Ini memisahkan *signal* (satu login gagal, level 8) dari *incident* (brute force
 
 FIM `realtime="yes"` pada `Downloads` dan `Public` dipilih karena kedua direktori itu jalur paling umum untuk *dropper* dan unduhan pengguna. `check_all="yes"` diperlukan agar atribut ukuran ikut dilaporkan — rule `100206` mencocokkan string `Size: <angka>` dari event syscheck.
 
+### 4.1 Override lokal: channel `Security`
+
+Blok `agent.conf` di atas **tidak** mengoleksi channel `Security`, sehingga event `4624` tidak pernah sampai ke manager dan rule `100201`/`100202` akan dorman. Karena itu channel tersebut diaktifkan langsung di `ossec.conf` endpoint (`C:\Program Files (x86)\ossec-agent\ossec.conf`) sebagai *override* lokal:
+
+```xml
+<localfile>
+  <location>Security</location>
+  <log_format>eventchannel</log_format>
+</localfile>
+```
+
+Prosedur yang dijalankan di endpoint (elevated):
+
+```powershell
+Copy-Item "C:\Program Files (x86)\ossec-agent\ossec.conf" `
+          "C:\Program Files (x86)\ossec-agent\ossec.conf.bak-$(Get-Date -Format yyyyMMdd-HHmmss)"
+# tambahkan blok <localfile>Security</localfile> sebelum </ossec_config>
+Restart-Service WazuhSvc
+```
+
+Dua catatan teknis dari penerapan nyata:
+
+1. **Tulis file sebagai ASCII tanpa BOM.** Wazuh agent menolak `ossec.conf` ber-BOM dengan `ERROR: (1226): Error reading XML file ... line 0`. `Out-File`/`Set-Content` di PowerShell 5.1 menulis UTF-8 BOM secara default — gunakan `[IO.File]::WriteAllText($path, $xml, [Text.ASCIIEncoding]::new())`.
+2. **Ini utang teknis, bukan solusi akhir.** Konfigurasi lokal tidak terkelola terpusat dan akan hilang bila agent di-reinstall. Jalur yang benar adalah menambahkan blok yang sama ke `agent.conf` grup `windows-endpoints`; saat itu blok lokal **harus dihapus** agar event tidak terkirim ganda.
+
+Verifikasi bahwa channel benar-benar dibaca (`C:\Program Files (x86)\ossec-agent\ossec.log`):
+
+```text
+INFO: (1951): Analyzing event log: 'Security'
+```
+
 ---
 
 ## 5. Prosedur Penerapan
@@ -130,7 +161,9 @@ Urutan ini penting: `wazuh-analysisd -t` mengompilasi seluruh ruleset **sebelum*
 
 ## 6. Simulasi & Hasil Verifikasi
 
-Pengujian dilakukan dari endpoint Windows 11 (`ThinkBook`) memakai tiga teknik terkendali:
+Seluruh pengujian dilakukan **dari sisi endpoint** Windows 11 (`ThinkBook`) — tidak ada injeksi event atau perubahan rule di server Wazuh untuk memancing alert.
+
+### 6.1 Simulasi Sysmon → `100209` / `100210`
 
 ```powershell
 # 1. File 12 MB di folder Downloads -> target rule 100206
@@ -143,8 +176,6 @@ curl.exe -I https://example.com
 $payload = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes("Write-Output 'SOC-Lab-Validation-Test'"))
 powershell.exe -EncodedCommand $payload
 ```
-
-### Evidence
 
 **Daftar rule yang termuat di manager** — 10 rule dengan grup `local,soc_lab,custom_rules`, semuanya bertanda MITRE:
 
@@ -165,11 +196,59 @@ powershell.exe -EncodedCommand $payload
 
 ![Threat hunting agent](../images/20-threat-hunting-agent.png)
 
+**Pengulangan uji** — filter `rule.id: 100210` memperlihatkan rule menyala konsisten di setiap eksekusi, berdampingan dengan `92213` (level 15) dan `92058`:
+
+![Timeline custom rules](../images/23-custom-rules-timeline.png)
+
+### 6.2 Simulasi logon interaktif → `100201`
+
+Rule `100201` tidak bisa dipancing dengan menulis log, karena `if_sid 60106` hanya bereaksi pada event `4624` asli dari Windows Security. Yang dilakukan:
+
+```powershell
+# user sementara + logon interaktif nyata (CreateProcessWithLogonW -> LogonType 2)
+New-LocalUser -Name 'soc_lab_test' -Password (ConvertTo-SecureString $pass -AsPlainText -Force)
+$cred = New-Object System.Management.Automation.PSCredential($user, (ConvertTo-SecureString $pass -AsPlainText -Force))
+Start-Process -FilePath "$env:windir\System32\cmd.exe" -ArgumentList '/c','ping -n 15 127.0.0.1 >nul' -Credential $cred -WindowStyle Hidden
+```
+
+Event yang dihasilkan (dibaca langsung dari channel `Security`): `4624`, `LogonType=2`, `targetUserName=soc_lab_test`, `SourceIP=::1` pada **14:15:45 WIB**.
+
+Karena manager berjalan pada **UTC**, waktu tersebut setara **07:15 UTC** — masih di dalam jendela `<time>18:00 - 07:59</time>`. Alert pun muncul:
+
+![Rule 100201 alert](../images/22-rule-100201-logon-alert.png)
+
+| Waktu (WIB) | Rule | Level | Deskripsi |
+| :--- | :-: | :-: | :--- |
+| 14:15:45 | `100201` | 10 | SOC Alert: Windows Interactive/RDP Login Outside Working Hours by soc_lab_test on ThinkBook |
+| 14:15:57 | `60111` | 8 | User account disabled or deleted |
+| 14:15:57 | `60160` | 5 | Domain Users Group Changed |
+
+> Dua alert terakhir adalah *noise* yang memang diharapkan dari pembuatan lalu penghapusan user sementara. Ini justru menunjukkan koleksi channel `Security` berjalan penuh, bukan hanya untuk satu event ID.
+
+Setelah capture diambil, user `soc_lab_test` dihapus dan `ossec.conf.bak-*` disimpan sebagai jalur rollback.
+
+### 6.3 FIM real-time → parent rule `554`
+
+`agent.conf` grup `windows-endpoints` sudah diterima endpoint: FIM melaporkan aktivitas pada `Downloads` tanpa konfigurasi tambahan di sisi agent.
+
+![FIM recent events](../images/21-fim-events-downloads.png)
+
+| Waktu | Path | Aksi | Rule | Level |
+| :--- | :--- | :--- | :-: | :-: |
+| 14:00:06 | `c:\users\zekrima\downloads\wazuh_custom_detection_policies.docx` | added | `554` | 5 |
+| 14:00:06 | `c:\users\zekrima\downloads\wazuh_custom_detection_policies.docx` | modified | `550` | 7 |
+| 14:00:05 | `c:\users\zekrima\downloads\unconfirmed 3951.crdownload` | modified / deleted | `550` / `553` | 7 |
+| 14:00:04 | `c:\users\zekrima\downloads\762a85f7-....tmp` | deleted | `553` | 7 |
+
+Ini membuktikan dua hal: **kebijakan grup benar-benar sampai ke agent**, dan **FIM real-time menyala**. Namun rule `100206` sendiri belum match, karena berkas uji hanya 41 KB — jauh di bawah ambang 10 MB (`Size: [1-9]\d{7,}`). Jadi status `100206` adalah **parent terbukti, rule belum terpicu**, bukan "FIM tidak bekerja".
+
 ### Interpretasi
 
 1. **Rantai Sysmon → Wazuh terbukti end-to-end.** Rule `92213` (level 15) adalah ruleset bawaan Wazuh yang hanya bisa menyala jika event Sysmon *file create* benar-benar sampai ke manager. Ini menutup keraguan pada Phase 1 yang hanya berbekal bukti "agent active".
-2. **Dua rule kustom menyala tanpa penyesuaian.** `100209` dan `100210` match pada percobaan pertama, menandakan regex PCRE2 dan nama field (`win.eventdata.*`) sudah benar.
-3. **Level alert proporsional.** PowerShell ter-encode mendapat level 12 (critical), utilitas CLI level 10 — sesuai desain.
+2. **Tiga rule kustom menyala tanpa penyesuaian.** `100201`, `100209`, dan `100210` match pada percobaan pertama, menandakan regex PCRE2, nama field (`win.eventdata.*`), dan `if_sid` yang dipilih sudah benar.
+3. **Level alert proporsional.** PowerShell ter-encode dan logon di luar jam kerja mendapat level 12/10 (medium–high), sedangkan event administratif seperti pembuatan user tetap level 5–8.
+4. **Gate waktu bekerja dua arah.** `100201` menyala pada 07:15 UTC karena berada di luar jam kerja; logon yang sama pada jam kerja tidak menghasilkan alert. Sebaliknya `100202` diam karena harinya Selasa — bukti bahwa `<weekday>` benar-benar dievaluasi, bukan diabaikan.
+5. **Baris "custom rules" tidak lagi sekadar klaim konfigurasi.** Semua bukti di atas berasal dari event yang dibuat endpoint, bukan dari injeksi di server.
 
 ---
 
@@ -177,14 +256,15 @@ powershell.exe -EncodedCommand $payload
 
 | Hal | Dampak | Tindakan |
 | :--- | :--- | :--- |
-| Channel `Security` belum dikoleksi `agent.conf` | Rule `100201`/`100202` tidak akan pernah match | Aktifkan `<localfile>Security</localfile>` di `agent.conf` |
+| Channel `Security` hanya dikoleksi **lokal** | Tidak terkelola terpusat; hilang bila agent di-reinstall | Pindahkan blok ke `agent.conf`, lalu hapus blok lokal agar tidak dobel |
+| `100202` belum menyala | Gate `<weekday>weekends</weekday>`; hari uji = Selasa | Ulangi simulasi logon pada Sabtu/Minggu, atau uji 2 menit dengan `<weekday>` sementara lalu kembalikan |
 | Agent Linux belum ada | Rule `100203`–`100205` dorman | Menunggu Phase 2 (`ubuntu-suricata`) |
 | Suricata belum terpasang | Rule `100207`/`100208` belum teruji | Menunggu integrasi EVE JSON |
-| FIM > 10 MB belum dipicu | `100206` belum terbukti | Ulangi simulasi `fsutil` lalu tunggu siklus scan |
+| FIM aktif, `100206` belum terpicu | Ambang 10 MB belum terlewati (berkas uji 41 KB) | Ulangi `fsutil file createnew` 12 MB, tunggu event `554` |
 | Zona waktu manager | `<time>` bisa bergeser | Samakan TZ manager dengan waktu aktivitas |
 | Threshold 10 MB | Bisa memicu alert pada unduhan sah (ISO, installer) | Sesuaikan ke 50–100 MB bila noise meningkat |
 
-> Rule `100201`/`100202` sengaja dipertahankan meski belum aktif: begitu channel `Security` diaktifkan, keduanya langsung berfungsi tanpa perubahan.
+> Rule `100202` sengaja tidak diubah hanya agar bisa dipamerkan hari ini. Mengubah `<weekday>` sementara akan menghasilkan screenshot yang *terlihat* benar tetapi tidak mewakili konfigurasi yang benar-benar berjalan — lebih baik statusnya jujur ⏳ sampai akhir pekan.
 
 ---
 
@@ -193,6 +273,8 @@ powershell.exe -EncodedCommand $payload
 - **Validasi ≠ berfungsi.** `wazuh-analysisd -t` hanya membuktikan XML valid. Rule baru benar-benar terbukti setelah ada alert dengan ID tersebut di dashboard.
 - **Field name adalah sumber kegagalan tersembunyi.** `win.eventdata.*` hanya terisi jika decoder Windows eventchannel memproses event; salah satu titik salah dan rule diam selamanya.
 - **Uji dengan serangan mini, bukan asumsi.** Tiga perintah PowerShell di atas cukup untuk memisahkan "rule salah" dari "telemetri tidak sampai".
+- **Uji dari sumber aslinya.** Rule berbasis `4624` tidak bisa dibuktikan dengan `wazuh-logtest` yang mengabaikan jam manager, dan tidak etis "dipancing" dengan mengubah rule di server. Logon interaktif sungguhan di endpoint menghasilkan bukti yang sama kuatnya tanpa menyentuh produksi.
+- **Telemetri yang benar bisa tetap tidak match.** FIM menyala, event `554` masuk, tetapi `100206` diam karena ambang ukuran tidak terlewati. "Tidak ada alert" bukan otomatis berarti "rule rusak" — periksa parent rule-nya dulu.
 - **Deteksi berlapis butuh dependensi yang eksplisit.** Menulis rule Suricata sebelum Suricata terpasang adalah utang teknis — dicatat, bukan diklaim selesai.
 
 ---

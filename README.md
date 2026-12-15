@@ -9,7 +9,7 @@
 ![MITRE](https://img.shields.io/badge/MITRE_ATT%26CK-mapped-B71C1C)
 ![Phase](https://img.shields.io/badge/Phase_1-Completed-success)
 ![Phase 2](https://img.shields.io/badge/Phase_2-Detection_Engineering-blue)
-![Rules](https://img.shields.io/badge/Custom_rules-10_live-B71C1C)
+![Rules](https://img.shields.io/badge/Custom_rules-10_live_%C2%B7_3_firing-B71C1C)
 ![License](https://img.shields.io/badge/License-MIT-yellow)
 
 ---
@@ -20,7 +20,7 @@ A hands-on, self-hosted SOC lab: a single-node **Wazuh 4.14.11** SIEM/XDR stack 
 
 The project focuses on the part of SOC engineering that is usually skipped in tutorials: **the failure modes**. Disk exhaustion during installation, a broken LVM layout, firewall port requirements, XML/BOM corruption on the Windows agent, and password-policy validation quirks are all documented with the actual commands and the resulting terminal output.
 
-**Status:** Phase 1 complete and verified. Network IDS (Suricata), custom detection rules, and AI-driven attack simulation are scoped as Phase 2–3.
+**Status:** Phase 1 complete and verified. Phase 2 (detection engineering) is in progress — custom rules are live and firing; Suricata network IDS and AI-driven attack simulation are still scoped as Phase 2–3.
 
 ---
 
@@ -34,7 +34,8 @@ The project focuses on the part of SOC engineering that is usually skipped in tu
 | Port firewall dibuka | 5 rule (22, 123/udp, 443, 1514, 1515) + IPv6 | [capture](images/10-ufw-status-numbered.png) |
 | Endpoint terpantau | 1 agent Windows 11 **active** | [capture](images/17-agent-windows-active.png) |
 | Alert 24 jam pertama | 319 event (131 medium, 188 low) | [capture](images/14-dashboard-overview.png) |
-| Custom detection rules | 10 rule live (`100201`–`100210`), 2 terbukti firing | [capture](images/19-custom-rule-alerts.png) |
+| Custom detection rules | 10 rule live (`100201`–`100210`), 3 terbukti firing | [capture](images/22-rule-100201-logon-alert.png) |
+| File Integrity Monitoring | Real-time pada `Downloads` & `Public` (event `550`/`553`/`554`) | [capture](images/21-fim-events-downloads.png) |
 
 ---
 
@@ -107,7 +108,7 @@ Legenda: garis **tebal** = sudah diimplementasikan & terverifikasi · garis **pu
 │   └── 03-install-sysmon.ps1
 ├── laporan/
 │   └── laporan-implementasi.md   # Format siap Word
-├── images/                       # 19 bukti capture + 2 diagram referensi
+├── images/                       # 22 bukti capture + 2 diagram referensi
 ├── LICENSE
 └── .gitignore
 ```
@@ -182,20 +183,20 @@ Agent `ThinkBook` (Windows 11) terdaftar dan **active**, mengirim event ke manag
 
 ## 🔍 Phase 2 — Detection Engineering
 
-Sepuluh rule kustom (`100201`–`100210`) dipetakan ke MITRE ATT&CK, ditambah kebijakan endpoint terpusat dengan FIM real-time. Dua rule sudah terbukti menghasilkan alert nyata dari simulasi terkendali.
+Sepuluh rule kustom (`100201`–`100210`) dipetakan ke MITRE ATT&CK, ditambah kebijakan endpoint terpusat dengan FIM real-time. **Tiga rule sudah terbukti menyala** dari simulasi yang dijalankan di sisi endpoint.
 
-| ID | Level | Skenario | MITRE |
-| :--- | :-: | :--- | :--- |
-| `100201` | 10 | Windows Interactive/RDP login di luar jam kerja | T1078 |
-| `100202` | 10 | Windows Interactive/RDP login akhir pekan | T1078 |
-| `100203` | 10 | Linux SSH login sukses di luar jam kerja | T1078 |
-| `100204` | 8 | Login gagal tunggal di luar jam kerja | T1110 |
-| `100205` | 12 | Brute force ≥ 5× / 2 menit | T1110.001 |
-| `100206` | 10 | File baru > 10 MB di endpoint (FIM) | T1105 |
-| `100207` | 12 | Upload outbound > 10 MB (Suricata flow) | T1048 |
-| `100208` | 10 | Download inbound > 10 MB (Suricata flow) | T1105 |
-| `100209` | 10 | Eksekusi `curl`/`wget`/`certutil`/`bitsadmin` | T1105 |
-| `100210` | 12 | PowerShell ter-encode / hidden window | T1059.001 |
+| ID | Level | Skenario | MITRE | Uji |
+| :--- | :-: | :--- | :--- | :---: |
+| `100201` | 10 | Windows Interactive/RDP login di luar jam kerja | T1078 | ✅ |
+| `100202` | 10 | Windows Interactive/RDP login akhir pekan | T1078 | ⏳ |
+| `100203` | 10 | Linux SSH login sukses di luar jam kerja | T1078 | ⏳ |
+| `100204` | 8 | Login gagal tunggal di luar jam kerja | T1110 | ⏳ |
+| `100205` | 12 | Brute force ≥ 5× / 2 menit | T1110.001 | ⏳ |
+| `100206` | 10 | File baru > 10 MB di endpoint (FIM) | T1105 | ⚠️ |
+| `100207` | 12 | Upload outbound > 10 MB (Suricata flow) | T1048 | ⏳ |
+| `100208` | 10 | Download inbound > 10 MB (Suricata flow) | T1105 | ⏳ |
+| `100209` | 10 | Eksekusi `curl`/`wget`/`certutil`/`bitsadmin` | T1105 | ✅ |
+| `100210` | 12 | PowerShell ter-encode / hidden window | T1059.001 | ✅ |
 
 ![Daftar custom rules](images/18-custom-rules-list.png)
 
@@ -204,6 +205,14 @@ Sepuluh rule kustom (`100201`–`100210`) dipetakan ke MITRE ATT&CK, ditambah ke
 ![Alert custom rules](images/19-custom-rule-alerts.png)
 
 > Alert `92213` penting: rule itu hanya bisa menyala jika event **Sysmon file create** benar-benar sampai ke manager — bukti pipeline end-to-end, bukan sekadar agent "active".
+
+**Logon type 2 asli → `100201`.** Tidak ada injeksi event di server: channel `Security` diaktifkan di endpoint, lalu dibuat logon interaktif sungguhan (`LogonType=2`, user sementara yang langsung dihapus). Alert menyala pada 14:15:45 WIB — setara 07:15 UTC, di dalam jendela `18:00–07:59` versi manager:
+
+![Rule 100201 alert](images/22-rule-100201-logon-alert.png)
+
+**FIM real-time aktif.** Event `550`/`553`/`554` muncul pada `Downloads` tanpa konfigurasi tambahan di agent — tanda policy grup `windows-endpoints` sudah diterima. Rule `100206` sendiri belum match karena berkas uji 41 KB, jauh di bawah ambang 10 MB:
+
+![FIM events](images/21-fim-events-downloads.png)
 
 Implementasi, prosedur deployment, dan analisis keterbatasan: [docs/10-custom-detection-rules.md](docs/10-custom-detection-rules.md)
 
@@ -229,9 +238,13 @@ Transparansi status lebih penting daripada klaim berlebihan:
 - [x] SIEM server live + dashboard HTTPS
 - [x] UFW aktif dengan 5 rule (IPv4 + IPv6)
 - [x] Endpoint Windows 11 mengirim telemetri
-- [x] **Custom detection rules** — 10 rule live, 2 terbukti firing (Phase 2)
-- [ ] **Keanggotaan grup agent** — capture dashboard masih menunjukkan grup `default`; re-assign ke `windows-endpoints` perlu diverifikasi ulang
-- [ ] **Channel Security** — rule `100201`/`100202` dorman sampai `Security` dikoleksi di `agent.conf`
+- [x] **Custom detection rules** — 10 rule live, 3 terbukti firing (Phase 2)
+- [x] **FIM real-time** pada `Downloads` & `Public` — policy grup diterima agent
+- [x] **Channel `Security`** — aktif; rule `100201` terbukti menyala (level 10)
+- [ ] **`Security` terkelola terpusat** — blok masih lokal di endpoint; pindahkan ke `agent.conf` lalu hapus blok lokal
+- [ ] **Rule `100202`** — butuh logon pada Sabtu/Minggu untuk bukti alert
+- [ ] **Rule `100206`** — perlu berkas > 10 MB agar ambang FIM terlewati
+- [ ] **Keanggotaan grup agent** — capture lama masih menunjukkan grup `default`; FIM membuktikan policy sampai, tetapi `agent_groups -l` belum di-capture
 - [ ] **Suricata IDS** pada VM kedua + forwarding `eve.json` (Phase 2)
 - [ ] **Simulasi serangan** OpenCode AI CLI + korelasi alert lintas layer (Phase 3)
 
