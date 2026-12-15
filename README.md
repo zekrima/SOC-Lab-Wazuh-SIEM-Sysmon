@@ -1,0 +1,237 @@
+# 🛡️ Hybrid SOC Lab — Wazuh SIEM + Sysmon (Phase 1)
+
+> Membangun *Security Operations Center* skala laboratorium dari nol: server SIEM terpusat di Ubuntu Server, telemetri endpoint Windows 11 via Sysmon, firewall ter-*harden*, dan grup agent terpusat — seluruhnya berjalan di satu laptop dengan virtualisasi.
+
+![Wazuh](https://img.shields.io/badge/Wazuh-4.14.11-3C6EB4)
+![Ubuntu](https://img.shields.io/badge/Ubuntu_Server-24.04_LTS-E95420?logo=ubuntu&logoColor=white)
+![Windows](https://img.shields.io/badge/Windows_11-Sysmon_64-0078D4?logo=windows&logoColor=white)
+![Firewall](https://img.shields.io/badge/Firewall-UFW_5_rules-2E7D32)
+![MITRE](https://img.shields.io/badge/MITRE_ATT%26CK-mapped-B71C1C)
+![Phase](https://img.shields.io/badge/Phase_1-Completed-success)
+![License](https://img.shields.io/badge/License-MIT-yellow)
+
+---
+
+## 📌 Ringkasan (EN)
+
+A hands-on, self-hosted SOC lab: a single-node **Wazuh 4.14.11** SIEM/XDR stack (Indexer + Manager + Filebeat + Dashboard) running on **Ubuntu Server 24.04 LTS**, hardened with **UFW**, and collecting host telemetry from a **Windows 11** endpoint instrumented with **Sysmon64** (SwiftOnSecurity profile) and the Wazuh agent.
+
+The project focuses on the part of SOC engineering that is usually skipped in tutorials: **the failure modes**. Disk exhaustion during installation, a broken LVM layout, firewall port requirements, XML/BOM corruption on the Windows agent, and password-policy validation quirks are all documented with the actual commands and the resulting terminal output.
+
+**Status:** Phase 1 complete and verified. Network IDS (Suricata), custom detection rules, and AI-driven attack simulation are scoped as Phase 2–3.
+
+---
+
+## 🎯 Hasil yang Terverifikasi
+
+| Metrik | Nilai | Bukti |
+| :--- | :--- | :--- |
+| Stack SIEM berjalan | 3/3 service `active (running)` — Indexer, Manager, Dashboard | [capture](images/11-service-wazuh-indexer.png) |
+| Waktu instalasi bersih (retry) | ± 45 menit (02:47 → 03:32) | [capture](images/07-install-services-selesai.png) |
+| Storage root setelah perbaikan | 24 GB → **48 GB** (live, tanpa reboot) | ⚠️ [capture `df -h` belum ada](docs/09-evidence-matrix.md) |
+| Port firewall dibuka | 5 rule (22, 123/udp, 443, 1514, 1515) + IPv6 | [capture](images/10-ufw-status-numbered.png) |
+| Endpoint terpantau | 1 agent Windows 11 **active** | [capture](images/17-agent-windows-active.png) |
+| Alert 24 jam pertama | 319 event (131 medium, 188 low) | [capture](images/14-dashboard-overview.png) |
+
+---
+
+## 🏗️ Arsitektur
+
+```mermaid
+flowchart TB
+    subgraph ATK["🔴 Attacker Layer — Phase 3 (planned)"]
+        AI["OpenCode AI CLI<br/>MITRE ATT&CK playbooks"]
+    end
+
+    subgraph NET["🟢 Network Guard — Phase 2 (planned)"]
+        SUR["ubuntu-suricata<br/>Ubuntu Server + Suricata IDS<br/>eve.json"]
+    end
+
+    subgraph END["🟠 Endpoint Victim — Phase 1 (done)"]
+        WIN["Windows_sysmon<br/>Windows 11 + Sysmon64<br/>Wazuh Agent 4.14.11"]
+    end
+
+    subgraph SIEM["🔵 Central SIEM & XDR — Phase 1 (done)"]
+        MGR["endpointserver · 192.168.2.145<br/>Ubuntu Server 24.04 LTS<br/>Wazuh 4.14.11 All-in-One"]
+    end
+
+    AI -.->|"simulasi serangan"| END
+    AI -.->|"simulasi serangan"| NET
+    WIN ==>|"1514/tcp · eventchannel"| MGR
+    SUR -.->|"1514/tcp · EVE JSON"| MGR
+```
+
+Legenda: garis **tebal** = sudah diimplementasikan & terverifikasi · garis **putus-putus** = roadmap Phase 2–3.
+
+### Spesifikasi Node
+
+| Node | OS | Peran | Stack | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **`endpointserver`**<br/>`192.168.2.145` | Ubuntu Server 24.04 LTS | Central SIEM & XDR | Wazuh 4.14.11 All-in-One, LVM 48 GB, UFW | ✅ Live |
+| **`Windows_sysmon`**<br/>`192.168.3.119` | Windows 11 Home 26300 | Endpoint victim | Sysmon64 (SwiftOnSecurity), Wazuh Agent 4.14.11 | ✅ Active |
+| **`ubuntu-suricata`** | Ubuntu Server LTS | Network IDS | Suricata + Emerging Threats, Wazuh Agent | ⏳ Phase 2 |
+| **Host CLI** | Host OS | Autonomous red team | OpenCode AI CLI | ⏳ Phase 3 |
+
+> Topologi mengacu pada pola *"$0 SOC Lab — 4 VM, one laptop"* ([referensi](images/reference/referensi-diagram-soc-lab.jpeg)) yang dimodifikasi: VM Kali Linux digantikan OpenCode AI CLI untuk menghemat ±2 CPU / 4 GB RAM.
+
+---
+
+## 📁 Struktur Repositori
+
+```text
+.
+├── README.md                     # Dokumen ini
+├── docs/
+│   ├── 01-arsitektur-dan-spesifikasi.md
+│   ├── 02-instalasi-wazuh-server.md
+│   ├── 03-troubleshooting-lvm.md
+│   ├── 04-hardening-ufw.md
+│   ├── 05-agent-groups-dan-telemetri.md
+│   ├── 06-windows-sysmon-agent.md
+│   ├── 07-troubleshooting.md     # Matriks kendala → solusi
+│   ├── 08-roadmap.md
+│   ├── 09-evidence-matrix.md     # Klaim ↔ bukti capture
+│   └── arsip/                    # Dokumentasi versi awal
+├── configs/
+│   ├── windows-endpoints-agent.conf   # agent.conf terpusat
+│   └── sysmon/README.md
+├── scripts/
+│   ├── 00-install-wazuh-server.sh
+│   ├── 01-hardening-ufw.sh
+│   ├── 02-enroll-windows-agent.ps1
+│   └── 03-install-sysmon.ps1
+├── laporan/
+│   └── laporan-implementasi.md   # Format siap Word
+├── images/                       # 16 bukti capture + 2 diagram referensi
+├── LICENSE
+└── .gitignore
+```
+
+---
+
+## 🔧 Alur Implementasi
+
+| # | Tahap | Ringkasan | Dokumentasi |
+| :-: | :--- | :--- | :--- |
+| 1 | **Instalasi Wazuh Server** | Deployment all-in-one `wazuh-indexer`, `wazuh-manager`, `filebeat`, `wazuh-dashboard` v4.14.11 | [docs/02](docs/02-instalasi-wazuh-server.md) |
+| 2 | **Perbaikan Disk / LVM** | Instalasi gagal `No space left on device` → ekspansi LVM live 24 GB → 48 GB | [docs/03](docs/03-troubleshooting-lvm.md) |
+| 3 | **Hardening UFW** | Buka 443/1514/1515, verifikasi rule, rotasi kredensial admin | [docs/04](docs/04-hardening-ufw.md) |
+| 4 | **Agent Groups** | Grup `windows-endpoints` & `linux-sensors` + `agent.conf` terpusat | [docs/05](docs/05-agent-groups-dan-telemetri.md) |
+| 5 | **Instrumentasi Endpoint** | Sysmon64 + Wazuh Agent di Windows 11, perbaikan `ossec.conf` rusak | [docs/06](docs/06-windows-sysmon-agent.md) |
+
+### 1 · Instalasi Wazuh Server
+
+```bash
+curl -sO https://packages.wazuh.com/4.14/wazuh-install.sh
+sudo bash ./wazuh-install.sh -a
+```
+
+![Instalasi Wazuh](images/02-install-wazuh-indexer-manager.png)
+
+### 2 · Troubleshooting Disk — `No space left on device`
+
+Instalasi berhenti di tahap dashboard: disk virtual 50 GB, tetapi LVM default Ubuntu hanya mengalokasikan **24 GB** ke root. Diperbaiki *live* tanpa reboot:
+
+```bash
+sudo lvextend -l +100%FREE /dev/ubuntu-vg/ubuntu-lv
+sudo resize2fs /dev/ubuntu-vg/ubuntu-lv
+```
+
+![Instalasi gagal karena disk penuh](images/05-install-gagal-no-space.png)
+
+### 3 · Firewall & Hardening
+
+```bash
+sudo ufw allow 443/tcp    # Dashboard
+sudo ufw allow 1514/tcp   # Agent → Manager
+sudo ufw allow 1515/tcp   # Enrollment agent
+sudo ufw reload && sudo ufw status numbered
+```
+
+![UFW rules](images/09-ufw-rules-applied.png)
+
+### 4 · Telemetri Terpusat
+
+`/var/ossec/etc/shared/windows-endpoints/agent.conf` menarik dua channel Windows yang paling kaya sinyal deteksi:
+
+```xml
+<agent_config>
+  <localfile>
+    <location>Microsoft-Windows-Sysmon/Operational</location>
+    <log_format>eventchannel</log_format>
+  </localfile>
+  <localfile>
+    <location>Microsoft-Windows-PowerShell/Operational</location>
+    <log_format>eventchannel</log_format>
+  </localfile>
+</agent_config>
+```
+
+### 5 · Endpoint Windows 11
+
+![Agent Windows aktif](images/17-agent-windows-active.png)
+
+Agent `ThinkBook` (Windows 11) terdaftar dan **active**, mengirim event ke manager `192.168.2.145`. Dashboard mendeteksi taktik **Defense Evasion** pada 24 jam pertama — tanda pertama bahwa telemetri endpoint benar-benar sampai dan dianalisis oleh manager.
+
+---
+
+## 🧪 Matriks Troubleshooting
+
+| # | Gejala | Akar Masalah | Solusi |
+| :-: | :--- | :--- | :--- |
+| 1 | `HTTP/2 403` saat unduh installer | Nama file salah (`wazuh-installer.sh`) | Pakai nama resmi `wazuh-install.sh` |
+| 2 | `write (28: No space left on device)` | LVM default hanya 24 GB dari 50 GB disk | `lvextend -l +100%FREE` + `resize2fs` → 48 GB |
+| 3 | Password admin ditolak skrip | Regex skrip hanya menerima simbol `.*+?-` (menolak `@`, `$`) | Ganti ke kombinasi simbol yang valid |
+| 4 | `WazuhSvc` gagal start, `(1226) line 0` | `ossec.conf` kosong / ter-encode UTF-16 BOM | Tulis ulang dengan `-Encoding ascii`, daftar ulang via `agent-auth.exe` |
+
+Detail lengkap beserta output terminal: [docs/07-troubleshooting.md](docs/07-troubleshooting.md)
+
+---
+
+## ⚠️ Known Gaps & Roadmap
+
+Transparansi status lebih penting daripada klaim berlebihan:
+
+- [x] SIEM server live + dashboard HTTPS
+- [x] UFW aktif dengan 5 rule (IPv4 + IPv6)
+- [x] Endpoint Windows 11 mengirim telemetri
+- [ ] **Keanggotaan grup agent** — capture dashboard masih menunjukkan grup `default`; re-assign ke `windows-endpoints` perlu diverifikasi ulang
+- [ ] **Suricata IDS** pada VM kedua + forwarding `eve.json` (Phase 2)
+- [ ] **Custom rules** `local_rules.xml` untuk T1059.001, T1082, T1046 (Phase 2)
+- [ ] **Simulasi serangan** OpenCode AI CLI + korelasi alert lintas layer (Phase 3)
+
+Detail: [docs/08-roadmap.md](docs/08-roadmap.md) · Status bukti per klaim: [docs/09-evidence-matrix.md](docs/09-evidence-matrix.md)
+
+---
+
+## 🚀 Reproduksi Cepat
+
+```bash
+# 1. Server (Ubuntu 24.04, min. 4 CPU / 8 GB RAM / 50 GB disk)
+sudo bash scripts/00-install-wazuh-server.sh
+
+# 2. Firewall
+sudo bash scripts/01-hardening-ufw.sh
+
+# 3. Windows 11 (PowerShell as Administrator)
+powershell -ExecutionPolicy Bypass -File .\scripts\02-enroll-windows-agent.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\03-install-sysmon.ps1
+```
+
+> Skrip bersifat *reference implementation* untuk lab terisolasi — baca dulu sebelum dijalankan.
+
+---
+
+## 🧠 Skill yang Didemonstrasikan
+
+`SIEM Deployment` · `Wazuh / XDR` · `Linux Administration (Ubuntu Server)` · `LVM & Storage Troubleshooting` · `Firewall Hardening (UFW)` · `Windows Event Telemetry` · `Sysmon Configuration` · `Log Pipeline & Agent Management` · `Incident Documentation` · `MITRE ATT&CK Mapping`
+
+---
+
+## ⚖️ Disclaimer
+
+Seluruh aktivitas dilakukan pada lab pribadi yang terisolasi, menggunakan aset milik sendiri, untuk tujuan pembelajaran. IP address, hostname, dan kredensial yang tampil pada capture adalah milik lingkungan lab dan **tidak dapat digunakan di luar lab**. Jangan menguji teknik pada sistem tanpa izin tertulis.
+
+## 📄 Lisensi
+
+[MIT](LICENSE) © 2026 Zekrima Rizka

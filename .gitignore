@@ -1,0 +1,28 @@
+# ---- Lab secrets: JANGAN pernah di-commit ----
+wazuh-install-files.tar
+wazuh-install-files.tar.gz
+client.keys
+*.pem
+*.key
+*.p12
+.env
+.env.*
+
+# ---- OS ----
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# ---- Editor ----
+.vscode/
+.idea/
+*.swp
+
+# ---- Temp ----
+*.tmp
+*.bak
+~$*
+
+# ---- Log (kecuali contoh di docs) ----
+*.log
+!docs/**/*.log

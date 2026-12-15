@@ -1,0 +1,303 @@
+# LAPORAN IMPLEMENTASI PROYEK
+
+## Hybrid SOC Lab — Wazuh SIEM + Sysmon (Phase 1)
+
+**Disusun oleh:** Zekrima Rizka · [github.com/zekrima](https://github.com/zekrima)
+**Tanggal:** 15 Desember 2026
+**Lingkungan:** Wazuh `4.14.11` · Ubuntu Server `24.04 LTS` · Windows 11 + Sysmon64 · UFW
+
+---
+
+## 1. Ringkasan Eksekutif
+
+Proyek ini membangun infrastruktur *Security Operations Center* (SOC) skala laboratorium dengan pendekatan **hybrid**: telemetri host/endpoint dari Windows 11 dipusatkan ke satu platform SIEM/XDR **Wazuh 4.14.11** yang berjalan di Ubuntu Server 24.04 LTS.
+
+Fokus Phase 1 adalah membangun fondasi yang benar: server SIEM yang stabil, firewall yang membatasi permukaan serangan, kredensial yang sudah dirotasi, serta endpoint yang benar-benar mengirim event — bukan sekadar service yang menyala.
+
+**Hasil utama:**
+
+| Indikator | Capaian |
+| :--- | :--- |
+| Komponen SIEM aktif | 3/3 service `active (running)` |
+| Kapasitas storage | Root LVM 24 GB → **48 GB** (live, tanpa reboot) |
+| Firewall | UFW aktif, 5 rule IPv4 + IPv6 |
+| Endpoint terpantau | 1 agent Windows 11 `active` |
+| Alert 24 jam pertama | 319 event (131 medium, 188 low) |
+| Waktu penyelesaian | ± 1 hari kerja (termasuk troubleshooting) |
+
+---
+
+## 2. Arsitektur Sistem
+
+```text
++-------------------------------------------------------------------+
+|                   ATTACKER LAYER (Host CLI) — Phase 3             |
+|                        OpenCode AI Agent                          |
++---------------------------------+---------------------------------+
+                                  |
+          +-----------------------+-----------------------+
+          v                                               v
++-------------------------+                     +-------------------------+
+|   NETWORK GUARD NODE    |                     |   ENDPOINT VICTIM NODE  |
+|   ubuntu-suricata       |                     |   Windows_sysmon        |
+|   (Phase 2)             |                     |   Windows 11 + Sysmon   |
++------------+------------+                     +------------+------------+
+             |                                               |
+             +-----------------------+-----------------------+
+                                     v
+                   +-----------------------------------+
+                   |     CENTRAL SIEM & XDR MANAGER    |
+                   |     endpointserver (Wazuh 4.14.11)|
+                   +-----------------------------------+
+```
+
+### Spesifikasi Node
+
+| Nama Host | Sistem Operasi | Alamat IP | Peran & Layanan Utama |
+| :--- | :--- | :--- | :--- |
+| **endpointserver** | Ubuntu Server 24.04 LTS | `192.168.2.145` | Wazuh Manager, Indexer, Filebeat, Dashboard; LVM 48 GB; UFW |
+| **Windows_sysmon** | Windows 11 Home 26300 | `192.168.3.119` | Wazuh Agent 4.14.11, Sysmon64 (SwiftOnSecurity), PowerShell Operational |
+| **ubuntu-suricata** | Ubuntu Server LTS | *rencana* | Suricata IDS + agent (Phase 2) |
+| **Host CLI** | Host OS | — | OpenCode AI CLI sebagai red team otomatis (Phase 3) |
+
+---
+
+## 3. Metodologi
+
+1. **Persiapan & verifikasi** — memastikan resource (RAM, disk, konektivitas repositori) memenuhi syarat sebelum instalasi.
+2. **Deployment** — instalasi Wazuh all-in-one menggunakan *Installation Assistant* resmi.
+3. **Hardening** — aktivasi firewall, pembatasan port, rotasi kredensial default.
+4. **Instrumentasi endpoint** — pemasangan Sysmon dan agent, registrasi ke manager.
+5. **Verifikasi** — pembuktian berlapis: service → koneksi agent → event di dashboard.
+
+Setiap tahap didokumentasikan beserta bukti capture dan, bila terjadi kegagalan, akar penyebabnya.
+
+---
+
+## 4. Rincian Pelaksanaan
+
+### 4.1 Instalasi Core Wazuh SIEM Server
+
+```bash
+sudo apt update && sudo apt upgrade -y
+curl -sO https://packages.wazuh.com/4.14/wazuh-install.sh
+sudo bash ./wazuh-install.sh -a
+```
+
+Installer memasang empat komponen: `wazuh-indexer`, `wazuh-manager`, `filebeat`, dan `wazuh-dashboard`, sekaligus membuat sertifikat internal dan kredensial admin.
+
+![Progres instalasi indexer dan manager](../images/02-install-wazuh-indexer-manager.png)
+
+*Gambar 4.1 — Progres instalasi Wazuh Indexer dan Manager.*
+
+---
+
+### 4.2 Troubleshooting Kapasitas Disk & Ekspansi LVM
+
+**Gejala.** Instalasi berhenti pada tahap dashboard:
+
+```text
+15/12/2026 02:40:41 INFO: Starting Wazuh dashboard installation.
+15/12/2026 02:40:41 ERROR: Wazuh dashboard installation failed.
+15/12/2026 02:41:47 INFO: --- Removing existing Wazuh installation ---
+```
+
+**Diagnosis.** Log verbose (`/var/log/wazuh-install.log`) menunjukkan `Error writing to file - write (28: No space left on device)`. Pemeriksaan `df -h`, `lsblk`, dan `vgdisplay` menemukan virtual disk 50 GB, tetapi LVM default hanya mengalokasikan 24 GB ke root dan menyisakan ±24 GB sebagai free extent.
+
+![Instalasi gagal karena disk penuh](../images/05-install-gagal-no-space.png)
+
+*Gambar 4.2 — Installer melakukan rollback setelah kegagalan dashboard.*
+
+**Perbaikan.**
+
+```bash
+sudo lvextend -l +100%FREE /dev/ubuntu-vg/ubuntu-lv
+sudo resize2fs /dev/ubuntu-vg/ubuntu-lv
+```
+
+Root menjadi **48 GB** dengan ±36 GB tersedia. Instalasi ulang berjalan tuntas.
+
+![Instalasi ulang](../images/06-reinstall-setelah-cleanup.png)
+
+*Gambar 4.3 — Instalasi ulang setelah cleanup dan ekspansi LVM.*
+
+---
+
+### 4.3 Konfigurasi Firewall (UFW) & Rotasi Kredensial
+
+```bash
+sudo ufw allow 443/tcp     # Dashboard
+sudo ufw allow 1514/tcp    # Agent → Manager
+sudo ufw allow 1515/tcp    # Enrollment agent
+sudo ufw reload
+sudo ufw status numbered
+```
+
+![Rule UFW](../images/09-ufw-rules-applied.png)
+
+*Gambar 4.4 — Penerapan rule UFW.*
+
+Hasil akhir: status `active` dengan 5 rule (22/tcp, 123/udp, 443/tcp, 1514/tcp, 1515/tcp) berlaku untuk IPv4 dan IPv6.
+
+**Rotasi kredensial.**
+
+```bash
+sudo /usr/share/wazuh-indexer/plugins/opensearch-security/tools/wazuh-passwords-tool.sh \
+  -u admin -p '<password-baru>'
+```
+
+Kendala yang ditemui: tool menolak password yang mengandung `@` atau `$` karena validasinya hanya menerima simbol `.*+?-`. Setelah menyesuaikan himpunan simbol, rotasi berhasil dan arsip `wazuh-install-files.tar` dihapus.
+
+> Catatan: capture terminal untuk langkah ini memuat password dalam bentuk plaintext sehingga tidak disertakan pada repositori publik. Transkrip lengkap tersedia pada dokumentasi teknis.
+
+---
+
+### 4.4 Centralized Agent Groups
+
+```bash
+sudo /var/ossec/bin/agent_groups -a -g windows-endpoints -q
+sudo /var/ossec/bin/agent_groups -a -g linux-sensors -q
+sudo /var/ossec/bin/verify-agent-conf
+```
+
+Kebijakan telemetri untuk grup `windows-endpoints` menarik dua channel:
+
+- `Microsoft-Windows-Sysmon/Operational`
+- `Microsoft-Windows-PowerShell/Operational`
+
+Tujuannya memastikan event process creation (Sysmon ID 1) dan script block logging (PowerShell 4104) tersedia untuk deteksi teknik `T1059.001`.
+
+**Status:** konfigurasi telah disusun dan divalidasi sintaksnya; keanggotaan agent pada grup tersebut belum terverifikasi ulang (dashboard masih menampilkan grup `default`).
+
+---
+
+### 4.5 Instrumentasi Endpoint Windows 11
+
+**Sysmon64.**
+
+```powershell
+.\Sysmon64.exe -accepteula -i .\sysmonconfig.xml   # profil SwiftOnSecurity
+```
+
+**Wazuh Agent.**
+
+```powershell
+msiexec.exe /i wazuh-agent-4.14.11-1.msi /q `
+  WAZUH_MANAGER="192.168.2.145" `
+  WAZUH_AGENT_NAME="Windows_sysmon" `
+  WAZUH_AGENT_GROUP="windows-endpoints"
+```
+
+**Kendala.** Service `WazuhSvc` gagal berjalan dengan pesan:
+
+```text
+ERROR: (1226): Error reading XML file 'ossec.conf': (line 0)
+```
+
+Penyebabnya adalah `ossec.conf` kosong/ter-encode UTF-16 BOM. Perbaikan: menulis ulang konfigurasi dengan `Set-Content -Encoding ascii`, lalu registrasi ulang:
+
+```powershell
+& "C:\Program Files (x86)\ossec-agent\agent-auth.exe" -f -m 192.168.2.145 -A Windows_sysmon -G windows-endpoints
+Start-Service WazuhSvc
+```
+
+**Hasil.** Agent berstatus `active` di dashboard, dengan top MITRE tactic *Defense Evasion* dan compliance PCI DSS 10.6.1/10.6.2 terdeteksi.
+
+![Agent Windows aktif](../images/17-agent-windows-active.png)
+
+*Gambar 4.5 — Agent Windows 11 terdaftar dan aktif di Wazuh Dashboard.*
+
+---
+
+## 5. Verifikasi
+
+### 5.1 Status Layanan
+
+```bash
+sudo systemctl status wazuh-indexer wazuh-manager wazuh-dashboard --no-pager
+```
+
+| Service | Status | Memori |
+| :--- | :--- | :--- |
+| `wazuh-indexer` | active (running) | ±1.4 GB |
+| `wazuh-manager` | active (running) | ±1.1 GB |
+| `wazuh-dashboard` | active (running) | ±167 MB |
+
+![Service indexer](../images/11-service-wazuh-indexer.png)
+![Service manager](../images/12-service-wazuh-manager.png)
+![Service dashboard](../images/13-service-wazuh-dashboard.png)
+
+*Gambar 5.1–5.3 — Status ketiga service inti.*
+
+### 5.2 Dashboard
+
+![Dashboard overview](../images/14-dashboard-overview.png)
+
+*Gambar 5.4 — Overview dashboard: 319 alert dalam 24 jam pertama.*
+
+### 5.3 Firewall
+
+![UFW numbered](../images/10-ufw-status-numbered.png)
+
+*Gambar 5.5 — Daftar rule UFW aktif.*
+
+---
+
+## 6. Matriks Kendala & Solusi
+
+| No | Permasalahan | Akar Penyebab | Tindakan Penyelesaian |
+| :-: | :--- | :--- | :--- |
+| 1 | `HTTP/2 403` saat mengunduh installer | Nama berkas keliru (`wazuh-installer.sh`) | Menggunakan URL resmi `wazuh-install.sh` |
+| 2 | `No space left on device` | LVM default hanya 24 GB dari 50 GB | `lvextend -l +100%FREE` + `resize2fs` → 48 GB |
+| 3 | Password ditolak tool rotasi | Validasi hanya menerima simbol `.*+?-` | Menyesuaikan himpunan simbol pada password baru |
+| 4 | `WazuhSvc` gagal start, `(1226) line 0` | `ossec.conf` kosong / UTF-16 BOM | Menulis ulang dengan `-Encoding ascii`, registrasi ulang `agent-auth -f` |
+| 5 | Log installer tidak ditemukan | Log verbose dibuat setelah tahap awal | Menunggu hingga installer mencetak pesan redirect log |
+
+---
+
+## 7. Keterbatasan
+
+1. Arsitektur **single-node** — tidak ada redundansi manager/indexer.
+2. Sertifikat dashboard masih **self-signed**.
+3. Rule UFW masih `ALLOW IN Anywhere`; pembatasan per-subnet direkomendasikan.
+4. Keanggotaan grup agent (`windows-endpoints`) belum terverifikasi ulang.
+5. Layer jaringan (Suricata) dan simulasi serangan belum diimplementasikan.
+
+---
+
+## 8. Rencana Lanjutan
+
+1. **Phase 2** — Deploy `ubuntu-suricata`, integrasi `eve.json`, penulisan `local_rules.xml` untuk T1059.001, T1082, dan T1046.
+2. **Phase 3** — Simulasi serangan terkendali menggunakan OpenCode AI CLI dan korelasi alert lintas layer.
+3. **Technical debt** — verifikasi grup agent, pembatasan UFW per-subnet, backup konfigurasi manager.
+
+---
+
+## 9. Kesimpulan
+
+Phase 1 berhasil membangun fondasi SOC yang berfungsi: SIEM terpusat berjalan stabil, firewall aktif dengan port minimum, kredensial default telah dirotasi, dan endpoint Windows 11 mengirim telemetri yang terlihat sebagai alert di dashboard.
+
+Nilai teknis utama proyek ini bukan pada keberhasilan instalasi, melainkan pada dokumentasi kegagalan: alokasi LVM yang tidak memadai, validasi password yang tidak lazim, dan korupsi encoding konfigurasi Windows. Ketiganya merupakan kelas masalah yang paling sering ditemui saat deployment SIEM di lingkungan nyata.
+
+---
+
+## Lampiran — Daftar Bukti
+
+| Kode | Berkas | Isi |
+| :--- | :--- | :--- |
+| A1 | `01-install-wazuh-start.png` | Unduh dan eksekusi installer |
+| A2 | `02-install-wazuh-indexer-manager.png` | Progres instalasi indexer & manager |
+| A3 | `03-install-wazuh-log-progress.png` | Log instalasi |
+| A4 | `04-precheck-konektivitas-dan-disk.png` | Pre-check konektivitas & resource |
+| A5 | `05-install-gagal-no-space.png` | Kegagalan disk penuh |
+| A6 | `06-reinstall-setelah-cleanup.png` | Instalasi ulang |
+| A7 | `07-install-services-selesai.png` | Seluruh service terpasang |
+| A8 | `08-dashboard-service-started.png` | Dashboard service aktif |
+| A9 | `09-ufw-rules-applied.png` | Penerapan rule UFW |
+| A10 | `10-ufw-status-numbered.png` | Status UFW bernomor |
+| A11 | `11-service-wazuh-indexer.png` | Service indexer |
+| A12 | `12-service-wazuh-manager.png` | Service manager |
+| A13 | `13-service-wazuh-dashboard.png` | Service dashboard |
+| A14 | `14-dashboard-overview.png` | Overview dashboard |
+| A15 | `15-dashboard-menu.png` | Navigasi dashboard |
+| A16 | `17-agent-windows-active.png` | Agent Windows aktif |

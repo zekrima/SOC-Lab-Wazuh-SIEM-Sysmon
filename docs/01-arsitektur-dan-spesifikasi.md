@@ -1,0 +1,144 @@
+# 01 · Arsitektur & Spesifikasi Lab
+
+Dokumen ini menjelaskan desain, pembagian peran node, alur data, dan batasan lingkungan dari lab SOC hybrid ini.
+
+---
+
+## 1. Tujuan Desain
+
+| Tujuan | Pendekatan |
+| :--- | :--- |
+| Visibilitas **host/endpoint** | Sysmon64 pada Windows 11 → Wazuh Agent → Manager |
+| Visibilitas **jaringan** | Suricata IDS pada VM Linux → EVE JSON → Manager *(Phase 2)* |
+| Korelasi terpusat | Satu Wazuh Manager sebagai *single source of truth* alert |
+| Efisiensi resource | Tanpa VM Kali Linux; simulasi serangan via OpenCode AI CLI *(Phase 3)* |
+| Realisme operasional | Firewall aktif, kredensial dirotasi, agent dikelola per-grup |
+
+---
+
+## 2. Topologi
+
+```text
++-------------------------------------------------------------------+
+|                   ATTACKER LAYER (Host CLI)  · Phase 3            |
+|                        OpenCode AI Agent                          |
+|     (Automated MITRE ATT&CK Reconnaissance & Execution Playbooks)  |
++---------------------------------+---------------------------------+
+                                  |
+                 Attack Traffic   |   Simulated Payloads
+          +-----------------------+-----------------------+
+          v                                               v
++-------------------------+                     +-------------------------+
+|   NETWORK GUARD NODE    |                     |   ENDPOINT VICTIM NODE  |
+|   ubuntu-suricata       |                     |   Windows_sysmon        |
+|   Ubuntu Server +       |                     |   Windows 11 +          |
+|   Suricata IDS + Agent  |                     |   Sysmon + Agent        |
++------------+------------+                     +------------+------------+
+             |                                               |
+             | EVE JSON Logs (1514/TCP)                      | EventChannel (1514/TCP)
+             +-----------------------+-----------------------+
+                                     v
+                   +-----------------------------------+
+                   |     CENTRAL SIEM & XDR MANAGER    |
+                   |     endpointserver (Wazuh 4.14.11)|
+                   |  Manager + Indexer + Dashboard    |
+                   |  Active Response & Custom Rules   |
+                   +-----------------------------------+
+```
+
+> Diagram sumber inspirasi: [referensi SOC Lab](../images/reference/referensi-diagram-soc-lab.jpeg) — versi ringkas: [daftar node](../images/reference/referensi-diagram-soc-lab-crop.jpeg).
+
+---
+
+## 3. Spesifikasi Node
+
+### 3.1 `endpointserver` — Central SIEM & XDR
+
+| Item | Nilai |
+| :--- | :--- |
+| OS | Ubuntu Server 24.04 LTS |
+| IP | `192.168.2.145` |
+| vCPU / RAM | 4 vCPU / 8 GB (terbaca `7.8Gi` total, swap `4.0Gi`) |
+| Disk | 50 GB virtual, root LVM **48 GB** setelah perbaikan |
+| Wazuh | 4.14.11 All-in-One (Indexer, Manager, Filebeat, Dashboard) |
+| Firewall | UFW aktif — 22/tcp, 123/udp, 443/tcp, 1514/tcp, 1515/tcp |
+| Dashboard | `https://192.168.2.145` (sertifikat self-signed) |
+
+Komponen Wazuh:
+
+- **wazuh-indexer** — penyimpanan & pencarian event (OpenSearch fork), Java, ±1.4 GB RSS.
+- **wazuh-manager** — decoder, ruleset, analisis, API, pendaftaran agent.
+- **filebeat** — pengirim alert dari manager ke indexer.
+- **wazuh-dashboard** — antarmuka web (Node.js).
+
+### 3.2 `Windows_sysmon` — Endpoint Victim
+
+| Item | Nilai |
+| :--- | :--- |
+| OS | Windows 11 Home Single Language `10.0.26300` |
+| IP | `192.168.3.119` (segmen berbeda dari manager — lihat catatan §5) |
+| Agent | Wazuh Agent 4.14.11, terdaftar sebagai `ThinkBook` (ID `001`) |
+| Telemetri | Sysmon64 + `Microsoft-Windows-PowerShell/Operational` |
+| Status | `active`, last keep alive tercatat di dashboard |
+
+### 3.3 `ubuntu-suricata` — Network Guard *(Phase 2)*
+
+Rencana: Ubuntu Server LTS, Suricata + `suricata-update` (Emerging Threats), mirror/span port lab, Wazuh Agent grup `linux-sensors`, forward `/var/log/suricata/eve.json`.
+
+### 3.4 Host CLI — Autonomous Red Team *(Phase 3)*
+
+OpenCode AI CLI dijalankan dari host, mengeksekusi playbook MITRE ATT&CK terkendali terhadap endpoint victim, lalu hasilnya dikorelasikan di dashboard.
+
+---
+
+## 4. Alur Data
+
+```mermaid
+sequenceDiagram
+    participant W as Windows 11 (Sysmon)
+    participant A as Wazuh Agent
+    participant M as Wazuh Manager
+    participant F as Filebeat
+    participant I as Indexer
+    participant D as Dashboard
+
+    W->>W: Sysmon mencatat proses/network/file event
+    W->>A: EventChannel Microsoft-Windows-Sysmon/Operational
+    A->>M: 1514/tcp (terenkripsi, terautentikasi)
+    M->>M: Decode → rule matching → MITRE mapping
+    M->>F: alerts.json
+    F->>I: index wazuh-alerts-*
+    D->>I: query (Kibana/OpenSearch Dashboards)
+    I-->>D: visualisasi & alert
+```
+
+---
+
+## 5. Catatan Jaringan
+
+- Manager berada di `192.168.2.0/24`, agent Windows di `192.168.3.0/24`. Ini konsekuensi dari mode jaringan VM (NAT/bridged berbeda) dan tetap valid selama agent dapat menjangkau `1514/tcp` manager.
+- Untuk lab yang lebih bersih, disarankan menempatkan seluruh node pada satu segmen host-only (mis. `192.168.56.0/24`) agar rule firewall bisa dibatasi per-subnet.
+
+---
+
+## 6. Model Ancaman Lab
+
+| Aset | Ancaman yang disimulasikan | Sumber deteksi |
+| :--- | :--- | :--- |
+| Endpoint Windows | Eksekusi PowerShell ter-encode (T1059.001) | Sysmon Event ID 1, PowerShell 4104 |
+| Endpoint Windows | Discovery perintah sistem (T1082) | Sysmon Event ID 1 |
+| Jaringan | Port scanning / service discovery (T1046) | Suricata *(Phase 2)* |
+| Server SIEM | Akses tidak sah ke dashboard | UFW + log auth |
+
+---
+
+## 7. Batasan
+
+- Single-node (bukan cluster) — tidak ada redundansi.
+- Sertifikat dashboard self-signed (normal untuk lab).
+- Alert yang muncul pada 24 jam pertama berasal dari aktivitas administratif, bukan serangan terarah.
+- Tidak ada segmentasi VLAN; isolasi bergantung pada virtual network host.
+
+---
+
+⬅️ [Kembali ke README](../README.md) · ➡️ [02 · Instalasi Wazuh Server](02-instalasi-wazuh-server.md)

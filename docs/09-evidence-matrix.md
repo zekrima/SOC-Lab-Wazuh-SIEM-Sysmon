@@ -1,0 +1,85 @@
+# 09 · Evidence Matrix
+
+Setiap klaim di repositori ini dipetakan ke bukti yang bisa diperiksa. Tujuannya sederhana: pembaca tidak perlu percaya pada narasi — cukup lihat capture-nya.
+
+Legenda status:
+
+- ✅ **Verified** — ada capture yang menunjukkan hasil akhirnya.
+- ⚠️ **Partial** — konfigurasi dibuat, tetapi bukti akhir belum ada / belum cocok.
+- ⏳ **Planned** — roadmap, belum dikerjakan.
+
+---
+
+## Phase 1
+
+| # | Klaim | Bukti | Status |
+| :-: | :--- | :--- | :---: |
+| 1 | Installer Wazuh 4.14 diunduh & dijalankan | [01-install-wazuh-start.png](../images/01-install-wazuh-start.png) | ✅ |
+| 2 | Indexer & manager terpasang | [02-install-wazuh-indexer-manager.png](../images/02-install-wazuh-indexer-manager.png) | ✅ |
+| 3 | Progres instalasi tercatat di log verbose | [03-install-wazuh-log-progress.png](../images/03-install-wazuh-log-progress.png) | ✅ |
+| 4 | Pre-check konektivitas & kapasitas (RAM 7.8Gi) | [04-precheck-konektivitas-dan-disk.png](../images/04-precheck-konektivitas-dan-disk.png) | ✅ |
+| 5 | Instalasi gagal karena disk penuh | [05-install-gagal-no-space.png](../images/05-install-gagal-no-space.png) | ✅ |
+| 6 | Instalasi ulang setelah cleanup | [06-reinstall-setelah-cleanup.png](../images/06-reinstall-setelah-cleanup.png) | ✅ |
+| 7 | Seluruh komponen selesai dipasang | [07-install-services-selesai.png](../images/07-install-services-selesai.png) | ✅ |
+| 8 | Dashboard service berjalan | [08-dashboard-service-started.png](../images/08-dashboard-service-started.png) | ✅ |
+| 9 | UFW diaktifkan + 3 port dibuka | [09-ufw-rules-applied.png](../images/09-ufw-rules-applied.png) | ✅ |
+| 10 | Rule UFW bernomor (5 rule, IPv4+IPv6) | [10-ufw-status-numbered.png](../images/10-ufw-status-numbered.png) | ✅ |
+| 11 | `wazuh-indexer` active | [11-service-wazuh-indexer.png](../images/11-service-wazuh-indexer.png) | ✅ |
+| 12 | `wazuh-manager` active | [12-service-wazuh-manager.png](../images/12-service-wazuh-manager.png) | ✅ |
+| 13 | `wazuh-dashboard` active | [13-service-wazuh-dashboard.png](../images/13-service-wazuh-dashboard.png) | ✅ |
+| 14 | Dashboard dapat diakses & menampilkan alert | [14-dashboard-overview.png](../images/14-dashboard-overview.png) | ✅ |
+| 15 | Navigasi dashboard (agents, MITRE, dll.) | [15-dashboard-menu.png](../images/15-dashboard-menu.png) | ✅ |
+| 16 | Endpoint Windows 11 terdaftar & active | [17-agent-windows-active.png](../images/17-agent-windows-active.png) | ✅ |
+| 17 | LVM root diperluas ke 48 GB | *tidak ada capture `df -h`* — hanya terlihat dari instalasi yang berhasil | ⚠️ |
+| 18 | Grup `windows-endpoints` dibuat | *tidak ada capture `agent_groups -l`* | ⚠️ |
+| 19 | `verify-agent-conf: OK` | *tidak ada capture* | ⚠️ |
+| 20 | Agent berada di grup `windows-endpoints` | Capture menunjukkan grup `default` | ⚠️ |
+| 21 | Sysmon64 terpasang & menghasilkan event | *tidak ada capture* | ⚠️ |
+| 22 | Password admin dirotasi | Capture asli memuat password plaintext sehingga **dihapus** dari repo; bukti diganti transkrip teks di [04](04-hardening-ufw.md) | ⚠️ |
+| 23 | `wazuh-install-files.tar` dihapus | Terlihat pada capture [06](../images/06-reinstall-setelah-cleanup.png) (`rm -f`) | ✅ |
+
+---
+
+## Phase 2–3 (belum dikerjakan)
+
+| # | Klaim | Status |
+| :-: | :--- | :---: |
+| 24 | Suricata IDS berjalan & mengirim EVE JSON | ⏳ |
+| 25 | Custom rules `local_rules.xml` (T1059.001, T1082, T1046) | ⏳ |
+| 26 | Simulasi serangan via OpenCode AI CLI | ⏳ |
+| 27 | Korelasi alert lintas layer (endpoint + network) | ⏳ |
+
+---
+
+## Capture yang Perlu Ditambahkan
+
+Untuk menutup gap di atas, cukup tambahkan screenshot berikut (tanpa perlu mengulang instalasi):
+
+| Kebutuhan | Perintah |
+| :--- | :--- |
+| Kapasitas disk setelah resize | `df -h / && sudo vgdisplay` |
+| Daftar grup agent | `sudo /var/ossec/bin/agent_groups -l` |
+| Validasi `agent.conf` | `sudo /var/ossec/bin/verify-agent-conf` |
+| Keanggotaan agent | `sudo /var/ossec/bin/agent_control -l` |
+| Status Sysmon | `Get-Service Sysmon64` + `Get-WinEvent -LogName "Microsoft-Windows-Sysmon/Operational" -MaxEvents 3` |
+| Rotasi password (aman) | Jalankan ulang dengan password disamarkan, atau gunakan transkrip teks |
+| Event Sysmon masuk ke Wazuh | Dashboard → Threat Hunting → filter `rule.groups: sysmon` |
+
+Setelah capture ditambahkan, ubah status ⚠️ menjadi ✅ di tabel ini dan di README.
+
+---
+
+## Catatan Keamanan Repositori
+
+- Tidak ada password, kunci privat, atau `client.keys` yang disertakan.
+- IP pada capture adalah IP privat lab (`192.168.x.x`) dan tidak dapat dijangkau dari internet.
+- Sertifikat dan kredensial Wazuh **tidak** di-commit. Jika ingin membagikan konfigurasi, gunakan placeholder.
+- Sebelum push, jalankan pemeriksaan:
+
+```bash
+git grep -nEi 'password|secret|token|BEGIN (RSA|OPENSSH) PRIVATE KEY'
+```
+
+---
+
+⬅️ [08 · Roadmap](08-roadmap.md) · 🏠 [README](../README.md)
