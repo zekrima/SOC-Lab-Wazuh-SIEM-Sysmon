@@ -1,6 +1,6 @@
 # 🛡️ Hybrid SOC Lab — Wazuh SIEM + Sysmon (Phase 1)
 
-> Membangun *Security Operations Center* skala laboratorium dari nol: server SIEM terpusat di Ubuntu Server, telemetri endpoint Windows 11 via Sysmon, firewall ter-*harden*, dan grup agent terpusat — seluruhnya berjalan di satu laptop dengan virtualisasi.
+> "Architected an end-to-end Security Operations Center (SOC) lab from scratch—featuring a centralized SIEM server on Ubuntu Server, deep Windows 11 endpoint telemetry via Sysmon, hardened firewall controls, and centralized agent group management—all running in a virtualized environment on a single laptop.".
 
 ![Wazuh](https://img.shields.io/badge/Wazuh-4.14.11-3C6EB4)
 ![Ubuntu](https://img.shields.io/badge/Ubuntu_Server-24.04_LTS-E95420?logo=ubuntu&logoColor=white)
