@@ -38,6 +38,9 @@ Semua screenshot diambil pada 15 Desember 2026 dari lingkungan lab. Nama file me
 | `33-windows-endpoints-agent-conf.png` | Isi `windows-endpoints/agent.conf`: Security + Sysmon + PowerShell (+ FIM) | [10](../docs/10-custom-detection-rules.md) |
 | `34-brute-force-sshd-alerts.png` | Dashboard agent `002`: `5763`/`5551` brute-force + `5760`/`5503` per attempt | [11](../docs/11-suricata-linux-sensor.md) |
 | `35-brute-force-alerts-zoom.png` | Zoom baris teratas capture `34` | [11](../docs/11-suricata-linux-sensor.md) |
+| `36-thinkbook-agent-restart-events.png` | Events ThinkBook: agent stopped→started 16:02 (restart pasca-sentralisasi Security) | [10](../docs/10-custom-detection-rules.md) |
+| `37-rule-100208-inbound-alert.png` | `100208` inbound (level 10, 15:28:02) + `100207` dari agent `suricata` | [11](../docs/11-suricata-linux-sensor.md) |
+| `38-brute-force-alerts-detail.png` | Detail baris brute-force `5763`/`5551`/`5760`/`5503` | [11](../docs/11-suricata-linux-sensor.md) |
 | `reference/referensi-diagram-soc-lab.jpeg` | Diagram referensi topologi 4 VM | [01](../docs/01-arsitektur-dan-spesifikasi.md) |
 
 ## Catatan
@@ -48,5 +51,6 @@ Semua screenshot diambil pada 15 Desember 2026 dari lingkungan lab. Nama file me
 - Capture `24`–`27` berasal dari instalasi sensor jaringan pada 15 Desember 2026 (07:32–07:43 UTC / 14:32–14:46 WIB): ruleset Suricata, config test, agent Linux, dan daftar dua agent di dashboard.
 - Capture `28`–`31` diambil setelah verifikasi service & pipeline EVE pada 15 Desember 2026 pukul 15:08–15:28 WIB (`100207` menyala pukul 15:25).
 - Capture `32`–`35` diambil sesudahnya (16:00–16:04 WIB): validasi `agent.conf`, isi kebijakan terpusat, dan hasil uji brute-force SSH.
-- Capture belum tersedia untuk: `df -h` setelah resize LVM, `agent_groups -l`, `wazuh-analysisd -t`, status Sysmon64, alert `100208`/`100204`, dan bukti NIC mirror sensor. Daftar lengkap di [09 · Evidence Matrix](../docs/09-evidence-matrix.md).
-- Seluruh IP sudah disamarkan: `SIEM-IP` (manager), `AGENT-IP` (endpoint Windows), `SENSOR-IP` (sensor Linux). Capture `14`, `15`, dan `17` diredaksi pada address bar dan kolom `IP address`; capture `24`, `25`, dan `27` diredaksi pada output `ip -br a` (termasuk link-local `fe80::…`) dan kolom `IP address`; capture `30` diredaksi pada semua kemunculan IP di perintah `scp`/`curl` dan fingerprint host SSH (`FP-REDACTED`); capture `31` diredaksi pada deskripsi rule; capture `34` diredaksi pada address bar browser.
+- Capture `36`–`38` diambil pada 15 Desember 2026 pukul 16:05 & 16:29–16:30 WIB: restart agent ThinkBook, bukti `100208` (peristiwa 15:28:02), dan detail alert brute-force.
+- Capture belum tersedia untuk: `df -h` setelah resize LVM, `agent_groups -l`, `wazuh-analysisd -t`, status Sysmon64, alert `100204`/`100205`, dan bukti NIC mirror sensor. Daftar lengkap di [09 · Evidence Matrix](../docs/09-evidence-matrix.md).
+- Seluruh IP sudah disamarkan: `SIEM-IP` (manager), `AGENT-IP` (endpoint Windows), `SENSOR-IP` (sensor Linux). Capture `14`, `15`, dan `17` diredaksi pada address bar dan kolom `IP address`; capture `24`, `25`, dan `27` diredaksi pada output `ip -br a` (termasuk link-local `fe80::…`) dan kolom `IP address`; capture `30` diredaksi pada semua kemunculan IP di perintah `scp`/`curl` dan fingerprint host SSH (`FP-REDACTED`); capture `31` diredaksi pada deskripsi rule; capture `34` diredaksi pada address bar browser; capture `37` diredaksi pada deskripsi rule (`100207`/`100208`).

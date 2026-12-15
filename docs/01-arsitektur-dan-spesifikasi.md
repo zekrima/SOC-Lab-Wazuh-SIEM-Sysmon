@@ -9,7 +9,7 @@ Dokumen ini menjelaskan desain, pembagian peran node, alur data, dan batasan lin
 | Tujuan | Pendekatan |
 | :--- | :--- |
 | Visibilitas **host/endpoint** | Sysmon64 pada Windows 11 → Wazuh Agent → Manager |
-| Visibilitas **jaringan** | Suricata IDS pada VM Linux → EVE JSON → Manager *(outbound terbukti via `100207`; inbound `100208` pending — [11](11-suricata-linux-sensor.md))* |
+| Visibilitas **jaringan** | Suricata IDS pada VM Linux → EVE JSON → Manager *(kedua arah terbukti via `100207`/`100208` — [11](11-suricata-linux-sensor.md))* |
 | Korelasi terpusat | Satu Wazuh Manager sebagai *single source of truth* alert |
 | Efisiensi resource | Tanpa VM Kali Linux; simulasi serangan via OpenCode AI CLI *(Phase 3)* |
 | Realisme operasional | Firewall aktif, kredensial dirotasi, agent dikelola per-grup |
@@ -93,7 +93,7 @@ Komponen Wazuh:
 | Interface | `ens33` tunggal (+ `lo`) terlihat pada `ip -br a` |
 | Suricata | `8.0.8 RELEASE`, mode IDS, `active (running)`; `suricata-update`: 69.727 rule termuat, **53.745 enabled**; `suricata -T` lolos di `ens33` |
 | Agent | Wazuh Agent 4.14.11, ID `002`, grup `linux-sensor`, status `active` |
-| Forwarding | `/var/log/suricata/eve.json` → manager **terbukti outbound** (rule `100207` menyala); inbound `100208` belum terlihat — lihat [11 §7](11-suricata-linux-sensor.md) |
+| Forwarding | `/var/log/suricata/eve.json` → manager **terbukti kedua arah** (rule `100207` outbound & `100208` inbound) — lihat [11 §7](11-suricata-linux-sensor.md) |
 
 Rencana awal dua NIC (management + mirror/span) belum terbukti dari capture yang ada (hanya `ens33` yang terlihat) — lihat [11 · Suricata Network Sensor](11-suricata-linux-sensor.md).
 
@@ -142,7 +142,7 @@ sequenceDiagram
 | :--- | :--- | :--- |
 | Endpoint Windows | Eksekusi PowerShell ter-encode (T1059.001) | Sysmon Event ID 1, PowerShell 4104 |
 | Endpoint Windows | Discovery perintah sistem (T1082) | Sysmon Event ID 1 |
-| Jaringan | Port scanning / service discovery (T1046), transfer data besar (T1048/T1105) | Suricata + EVE *(outbound `100207` terbukti; inbound `100208` pending)* |
+| Jaringan | Port scanning / service discovery (T1046), transfer data besar (T1048/T1105) | Suricata + EVE *(kedua arah `100207`/`100208` terbukti)* |
 | Server SIEM | Akses tidak sah ke dashboard | UFW + log auth |
 
 ---

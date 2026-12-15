@@ -6,7 +6,7 @@ Phase 1 selesai: SIEM hidup, firewall aktif, endpoint terpantau. Berikut rencana
 
 ## Phase 2 — Network Visibility & Detection Engineering
 
-### 2.1 Deploy `ubuntu-suricata` — ✅ terpasang & terbukti (outbound)
+### 2.1 Deploy `ubuntu-suricata` — ✅ terpasang & terbukti (kedua arah)
 
 Detail implementasi: **[11 · Suricata Network Sensor & Linux Agent](11-suricata-linux-sensor.md)**.
 
@@ -19,7 +19,7 @@ Detail implementasi: **[11 · Suricata Network Sensor & Linux Agent](11-suricata
 | Jalankan service | `sudo systemctl enable --now suricata` | `active (running)` | ✅ `active (running)` sejak 07:37:13 UTC, PID 27865 |
 | Verifikasi EVE | `tail -f /var/log/suricata/eve.json` | Muncul event `flow`/`alert` | ✅ Event flow terbukti sampai ke dashboard (`100207` + `86601`); perintah `tail` di luar frame capture |
 
-### 2.2 Integrasi ke Wazuh — ✅ SELESAI (outbound); `100208` pending
+### 2.2 Integrasi ke Wazuh — ✅ SELESAI
 
 Salinan referensi target: [`configs/linux-sensor-agent.conf`](../configs/linux-sensor-agent.conf) (nama grup aktual: `linux-sensor`, tunggal).
 
@@ -37,7 +37,7 @@ Salinan referensi target: [`configs/linux-sensor-agent.conf`](../configs/linux-s
 </agent_config>
 ```
 
-Kriteria selesai: alert Suricata muncul di dashboard dengan `decoder.name: json` dan rule ID Suricata. **Terpenuhi untuk outbound**: transfer 12 MB via `scp` memicu `100207` (level 12) dari agent `002` — lihat [11 §7](11-suricata-linux-sensor.md). Sisa: bukti alert inbound `100208` pada transfer balik dengan filter `rule.id: 100208`.
+Kriteria selesai: alert Suricata muncul di dashboard dengan `decoder.name: json` dan rule ID Suricata. **Terpenuhi kedua arah**: transfer 12 MB via `scp` memicu `100207` (outbound, level 12) dan `100208` (inbound, level 10) dari agent `002` — lihat [11 §7](11-suricata-linux-sensor.md).
 
 ### 2.3 Custom Detection Rules (`local_rules.xml`) — ✅ SELESAI
 
@@ -53,7 +53,7 @@ Kriteria selesai: alert Suricata muncul di dashboard dengan `decoder.name: json`
 | `100203` SSH sukses di luar jam kerja | T1078 | sshd `5715` | ⏳ agent Linux `002` ada; login sukses belum diuji picu |
 | `100204`/`100205` Gagal login & brute force | T1110/T1110.001 | sshd/PAM `5760`/`5503` | ⏳ parent telemetri terbukti (alert bawaan `5763` level 10); gate `<time>` UTC belum terpenuhi saat uji |
 | `100207` Upload outbound > 10 MB | T1048 | Suricata flow `86600` | ✅ terbukti menyala ×2 dari `scp` 12 MB (level 12) |
-| `100208` Download inbound > 10 MB | T1105 | Suricata flow `86600` | ⏳ transfer balik dilakukan, alert belum terlihat pada capture |
+| `100208` Download inbound > 10 MB | T1105 | Suricata flow `86600` | ✅ terbukti menyala (level 10, 15:28:02) |
 
 Sisa pekerjaan detection engineering:
 
@@ -62,8 +62,7 @@ Sisa pekerjaan detection engineering:
 - [ ] Bukti alert kustom `100204`/`100205` — ulangi login gagal pada pukul 01:00–14:59 WIB (jendela manager UTC); alert bawaan `5763` sudah terbukti
 - [ ] Picu `100206` dengan berkas > 10 MB
 - [ ] Rule *System Discovery* (T1082) dan *Network Service Discovery* (T1046)
-- [ ] Capture bukti alert inbound `100208` (filter `rule.id: 100208` setelah transfer balik > 10 MB) dan periksa arah field `flow.bytes_*`
-- [ ] Uji rule SSH Linux (`100203`–`100205`) — agent `002` sudah ada, picu login dari endpoint belum dilakukan
+- [ ] Uji rule SSH sukses Linux (`100203`) — agent `002` sudah ada, picu login sukses dari endpoint belum dilakukan
 - [ ] `wazuh-logtest` sebagai unit test ruleset sebelum deploy
 
 Implementasi nyata (bukan contoh) ada di [`configs/local_rules.xml`](../configs/local_rules.xml):

@@ -23,7 +23,7 @@
   # Jalankan 8 attempt gagal (hanya di dalam jendela waktu).
 #>
 param(
-    [string]$Target   = '192.168.142.129',
+    [string]$Target   = 'SENSOR-IP',  # placeholder; oper IP asli via parameter saat menjalankan
     [string]$User     = 'suricata',
     [string]$HostKey  = 'SHA256:6QCVMRAUKyJQVY1AmV6Ub2NaOQWXWxoYmR6JcuO1YZA',
     [string]$Password = 'WrongPass-TEST-123!',

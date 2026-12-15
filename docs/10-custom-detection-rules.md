@@ -35,7 +35,7 @@ Tema deteksi dipilih berdasarkan **tiga pola exfiltration/initial access** yang 
 | `100205` | 12 | Brute force ≥ 5× gagal / 2 menit di luar jam kerja | korelasi `100204` | T1110.001 | ⏳ butuh `100204` (jendela waktu manager) |
 | `100206` | 10 | File baru > 10 MB di endpoint (FIM) | `554` (syscheck) | T1105 | ⚠️ parent `554` terbukti, rule belum dipicu |
 | `100207` | 12 | Upload outbound > 10 MB | `86600` (Suricata flow) | T1048 | ✅ **terbukti** |
-| `100208` | 10 | Download inbound > 10 MB | `86600` (Suricata flow) | T1105 | ⏳ transfer balik dilakukan; alert belum terlihat |
+| `100208` | 10 | Download inbound > 10 MB | `86600` (Suricata flow) | T1105 | ✅ **terbukti** |
 | `100209` | 10 | Eksekusi `curl`/`wget`/`certutil`/`bitsadmin` | `61603` (Sysmon ID 1) | T1105 | ✅ **terbukti** |
 | `100210` | 12 | PowerShell ter-encode / hidden window | `61603` (Sysmon ID 1) | T1059.001 | ✅ **terbukti** |
 
@@ -132,7 +132,7 @@ Dua catatan teknis dari penerapan nyata:
 1. **Tulis file sebagai ASCII tanpa BOM.** Wazuh agent menolak `ossec.conf` ber-BOM dengan `ERROR: (1226): Error reading XML file ... line 0`. `Out-File`/`Set-Content` di PowerShell 5.1 menulis UTF-8 BOM secara default — gunakan `[IO.File]::WriteAllText($path, $xml, [Text.ASCIIEncoding]::new())`.
 2. **Override lokal adalah utang teknis, bukan solusi akhir.** Konfigurasi lokal tidak terkelola terpusat dan akan hilang bila agent di-reinstall.
 
-**Status terkini: sudah terpusat.** `windows-endpoints/agent.conf` di manager kini memuat blok `Security` sebagai entri pertama (capture [`33`](../images/33-windows-endpoints-agent-conf.png); isi lengkapnya di [`configs/windows-endpoints-agent.conf`](../configs/windows-endpoints-agent.conf)), dan `verify-agent-conf` melaporkan OK untuk ketiga grup (capture [`32`](../images/32-verify-agent-conf-ok.png)). Dokumentasi Part 2 menyatakan entri duplikat `Security` pada `ossec.conf` lokal ThinkBook telah dihapus untuk menghilangkan `WARNING: (1958): Log file 'Security' is duplicated` — penghapusan itu belum dibuktikan capture `ossec.log`, jadi bila warning duplikasi muncul lagi, periksa blok lokalnya terlebih dahulu.
+**Status terkini: sudah terpusat.** `windows-endpoints/agent.conf` di manager kini memuat blok `Security` sebagai entri pertama (capture [`33`](../images/33-windows-endpoints-agent-conf.png); isi lengkapnya di [`configs/windows-endpoints-agent.conf`](../configs/windows-endpoints-agent.conf)), dan `verify-agent-conf` melaporkan OK untuk ketiga grup (capture [`32`](../images/32-verify-agent-conf-ok.png)). Dokumentasi Part 2 menyatakan entri duplikat `Security` pada `ossec.conf` lokal ThinkBook telah dihapus untuk menghilangkan `WARNING: (1958): Log file 'Security' is duplicated`, dan agent memang tercatat *stopped → started* pukul 16:02 sesudah perubahan kebijakan ([`36`](../images/36-thinkbook-agent-restart-events.png)) — penghapusan itu sendiri belum dibuktikan capture `ossec.log`, jadi bila warning duplikasi muncul lagi, periksa blok lokalnya terlebih dahulu.
 
 Verifikasi bahwa channel benar-benar dibaca (`C:\Program Files (x86)\ossec-agent\ossec.log`):
 
@@ -267,12 +267,12 @@ scp /tmp/test_12MB.bin sistema@SIEM-IP:/tmp/uploaded_12MB.bin
 | 15:25:31 | `100207` | 12 | (sama) |
 | 15:26:56 | `86601` | 3 | Suricata: Alert - SURICATA STREAM excessive retransmissions (bawaan) |
 
-`100207` match pada `flow.bytes_toserver` event EVE (`86600`), jadi rantai Suricata → `eve.json` → agent `002` → manager → ruleset terbukti end-to-end untuk outbound. Transfer balik 12 MB pada sesi yang sama **tidak** menghasilkan `100208` yang terlihat pada capture — arah inbound tetap ⏳ (detail di [11 §7.1](11-suricata-linux-sensor.md)).
+`100207` match pada `flow.bytes_toserver` event EVE (`86600`), jadi rantai Suricata → `eve.json` → agent `002` → manager → ruleset terbukti end-to-end untuk outbound. Arah inbound menyusul sedetik kemudian: `100208` tercatat pukul 15:28:02 untuk transfer balik 12 MB yang sama — tepat setelah capture pertama diambil (15:28:01), sehingga baru terlihat pada penyaringan ulang ([`37`](../images/37-rule-100208-inbound-alert.png); detail di [11 §7](11-suricata-linux-sensor.md)).
 
 ### Interpretasi
 
 1. **Rantai Sysmon → Wazuh terbukti end-to-end.** Rule `92213` (level 15) adalah ruleset bawaan Wazuh yang hanya bisa menyala jika event Sysmon *file create* benar-benar sampai ke manager. Ini menutup keraguan pada Phase 1 yang hanya berbekal bukti "agent active".
-2. **Empat rule kustom menyala tanpa penyesuaian.** `100201`, `100207`, `100209`, dan `100210` match dari telemetri endpoint/sensor asli, menandakan regex PCRE2, nama field (`win.eventdata.*`, `flow.*`), dan `if_sid` yang dipilih sudah benar.
+2. **Lima rule kustom menyala tanpa penyesuaian.** `100201`, `100207`, `100208`, `100209`, dan `100210` match dari telemetri endpoint/sensor asli, menandakan regex PCRE2, nama field (`win.eventdata.*`, `flow.*`), dan `if_sid` yang dipilih sudah benar.
 3. **Level alert proporsional.** PowerShell ter-encode dan logon di luar jam kerja mendapat level 12/10 (medium–high), sedangkan event administratif seperti pembuatan user tetap level 5–8.
 4. **Gate waktu bekerja dua arah.** `100201` menyala pada 07:15 UTC karena berada di luar jam kerja; logon yang sama pada jam kerja tidak menghasilkan alert. Sebaliknya `100202` diam karena harinya Selasa — bukti bahwa `<weekday>` benar-benar dievaluasi, bukan diabaikan.
 5. **Baris "custom rules" tidak lagi sekadar klaim konfigurasi.** Semua bukti di atas berasal dari event yang dibuat endpoint, bukan dari injeksi di server.
@@ -286,7 +286,7 @@ scp /tmp/test_12MB.bin sistema@SIEM-IP:/tmp/uploaded_12MB.bin
 | Channel `Security` kini dikoleksi terpusat via `agent.conf` | Bila blok lokal masih ada, event dapat terkirim ganda (`WARNING (1958)`) | Pastikan blok lokal di `ossec.conf` endpoint benar-benar terhapus; verifikasi via `ossec.log` |
 | `100202` belum menyala | Gate `<weekday>weekends</weekday>`; hari uji = Selasa | Ulangi simulasi logon pada Sabtu/Minggu, atau uji 2 menit dengan `<weekday>` sementara lalu kembalikan |
 | Agent Linux kini ada (`002`, grup `linux-sensor`) | Rule `100203`–`100205` masih dorman karena belum dipicu | Uji login SSH sukses/gagal dari endpoint, verifikasi parent rule |
-| Forwarding EVE outbound terbukti, `100208` belum terlihat | Rule `100207` menyala ✅; arah inbound belum ada buktinya | Capture filter `rule.id: 100208` setelah transfer balik — lihat [11 §7](11-suricata-linux-sensor.md) |
+| Forwarding EVE kedua arah terbukti | `100207` & `100208` menyala; tersisa visibilitas mirror satu NIC | Buktikan mode mirror/span bila ingin cakupan antar-VM — lihat [11](11-suricata-linux-sensor.md) |
 | FIM aktif, `100206` belum terpicu | Ambang 10 MB belum terlewati (berkas uji 41 KB) | Ulangi `fsutil file createnew` 12 MB, tunggu event `554` |
 | Zona waktu manager | `<time>` bisa bergeser | Samakan TZ manager dengan waktu aktivitas |
 | Threshold 10 MB | Bisa memicu alert pada unduhan sah (ISO, installer) | Sesuaikan ke 50–100 MB bila noise meningkat |
@@ -302,7 +302,7 @@ scp /tmp/test_12MB.bin sistema@SIEM-IP:/tmp/uploaded_12MB.bin
 - **Uji dengan serangan mini, bukan asumsi.** Tiga perintah PowerShell di atas cukup untuk memisahkan "rule salah" dari "telemetri tidak sampai".
 - **Uji dari sumber aslinya.** Rule berbasis `4624` tidak bisa dibuktikan dengan `wazuh-logtest` yang mengabaikan jam manager, dan tidak etis "dipancing" dengan mengubah rule di server. Logon interaktif sungguhan di endpoint menghasilkan bukti yang sama kuatnya tanpa menyentuh produksi.
 - **Telemetri yang benar bisa tetap tidak match.** FIM menyala, event `554` masuk, tetapi `100206` diam karena ambang ukuran tidak terlewati. "Tidak ada alert" bukan otomatis berarti "rule rusak" — periksa parent rule-nya dulu.
-- **Deteksi berlapis butuh dependensi yang eksplisit.** Menulis rule Suricata sebelum EVE terbukti diteruskan adalah utang teknis — dicatat, bukan diklaim selesai. Utang itu kini lunas untuk outbound (`100207` terbukti); inbound (`100208`) masih dicatat terbuka.
+- **Deteksi berlapis butuh dependensi yang eksplisit.** Menulis rule Suricata sebelum EVE terbukti diteruskan adalah utang teknis — dicatat, bukan diklaim selesai. Utang itu kini lunas untuk **kedua arah** (`100207` + `100208` terbukti).
 
 ---
 

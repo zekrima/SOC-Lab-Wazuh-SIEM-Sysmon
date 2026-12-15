@@ -1,6 +1,6 @@
 # 11 · Suricata Network Sensor & Linux Agent (Phase 2)
 
-Sensor jaringan Linux (`suricata`, Ubuntu 24.04.5 LTS) menjalankan **Suricata 8.0.8** dengan ruleset Emerging Threats dan **Wazuh Agent 4.14.11** yang terdaftar sebagai agent `002` pada grup `linux-sensor`. Bagian ini membuktikan instalasi, konfigurasi, dan — untuk arah outbound — forwarding `eve.json` ke manager hingga rule `100207` menyala. Arah inbound (`100208`) belum terbukti dan dicatat terpisah.
+Sensor jaringan Linux (`suricata`, Ubuntu 24.04.5 LTS) menjalankan **Suricata 8.0.8** dengan ruleset Emerging Threats dan **Wazuh Agent 4.14.11** yang terdaftar sebagai agent `002` pada grup `linux-sensor`. Bagian ini membuktikan instalasi, konfigurasi, dan forwarding `eve.json` ke manager untuk **kedua arah** — rule `100207` (outbound) dan `100208` (inbound) sama-sama terbukti menyala.
 
 > Alamat pada capture disamarkan: `SENSOR-IP` untuk sensor Linux, `AGENT-IP` untuk endpoint Windows, dan alamat link-local `fe80::…` diredaksi karena diturunkan dari MAC adapter virtual.
 
@@ -17,7 +17,7 @@ Sensor jaringan Linux (`suricata`, Ubuntu 24.04.5 LTS) menjalankan **Suricata 8.
 | Interface | `ens33` tunggal (+ `lo`) — lihat §3 |
 | Wazuh Agent | `4.14.11-1`, agent ID `002`, grup `linux-sensor` |
 | Dashboard | `active`, cluster node `node01` |
-| Forwarding EVE | ✅ Terbukti outbound — rule `100207` menyala (level 12); `100208` inbound belum terlihat (§7) |
+| Forwarding EVE | ✅ Terbukti kedua arah — `100207` (outbound) & `100208` (inbound) menyala (§7) |
 
 ---
 
@@ -153,7 +153,7 @@ Dua hal yang ditutup oleh capture ini:
 
 ---
 
-## 7. Integrasi `eve.json` ke Wazuh — ✅ TERBUKTI (outbound)
+## 7. Integrasi `eve.json` ke Wazuh — ✅ TERBUKTI (kedua arah)
 
 Tiga lapis bukti yang sebelumnya terpisah kini terpenuhi untuk arah **outbound**:
 
@@ -218,7 +218,9 @@ Konfigurasi koleksi yang dibutuhkan (salinan repo: [`configs/linux-sensor-agent.
 </agent_config>
 ```
 
-> ⚠️ **Yang belum terbukti: `100208` (inbound).** Transfer balik 12 MB juga dilakukan pada simulasi yang sama, tetapi alert `100208` **tidak terlihat** pada capture dashboard (9 baris teratas). Bisa jadi berada di bawah lipatan hasil, terbawa flush flow berikutnya, atau arah `bytes_toclient` dari sudut pandang sensor tidak terpenuhi seperti asumsi rule. Karena itu `100208` tetap ⏳ sampai capture dengan filter `rule.id: 100208` ada — outbound terbukti tidak otomatis berarti inbound terbukti.
+> ✅ **Inbound juga terbukti (`100208`).** Pada capture pertama (§7.1, pukul 15:28:01) alert inbound belum terlihat — ternyata event-nya tercatat pukul **15:28:02**, sedetik sesudah screenshot diambil (flush flow memang tidak instan). Capture lanjutan menunjukkan `100208` (level 10) untuk transfer balik 12 MB yang sama, berdampingan dengan `100207` (15:27:44) pada tampilan yang sama. Pelajarannya: jangan simpulkan rule mati dari satu capture — saring ulang beberapa saat kemudian.
+
+![Rule 100208 menyala](../images/37-rule-100208-inbound-alert.png)
 
 IP dan fingerprint kunci host SSH pada capture transfer disamarkan (`SIEM-IP`, `FP-REDACTED`).
 
@@ -246,7 +248,7 @@ Hasil di dashboard (agent `suricata`, 325 hits pada rentang capture):
 | Hal | Dampak | Tindakan |
 | :--- | :--- | :--- |
 | Satu NIC (`ens33`) terlihat | Trafik antar-node mungkin tidak terlihat sensor | Buktikan mode jaringan; tambah NIC mirror/span bila perlu |
-| Rule `100208` (inbound) belum terlihat | Transfer balik 12 MB tidak menghasilkan alert yang ter-capture | Capture dengan filter `rule.id: 100208`; periksa arah field `flow.bytes_*` dari sudut pandang sensor |
+| Alert flow ter-flush terlambat | `100208` tercatat 15:28:02 — sedetik setelah capture sebelumnya | Jangan simpulkan rule mati dari satu capture; tunggu lalu saring ulang |
 | Mekanisme config `eve.json` | Berkas bersama terbukti ada & valid (`verify-agent-conf: OK`); isi aktual per dokumentasi Part 2 (eve.json + auth.log) belum di-cat langsung di manager | Capture `cat …/linux-sensor/agent.conf` di manager bila ingin bukti isi |
 | Rule kustom `100204`/`100205` belum teruji | Uji brute dilakukan di luar jendela `<time>` manager (09:00 UTC); baru rule bawaan `5763`/`5551` yang terbukti | Ulangi attempt gagal pada 01:00–14:59 WIB, filter `rule.id: 100204` |
 | Rule SSH Linux belum diuji | `100203`–`100205` masih dorman meski agent `002` dan telemetri PAM/sudo terbukti | Uji login SSH sukses/gagal dari endpoint, verifikasi parent `5715` |
@@ -259,8 +261,8 @@ Hasil di dashboard (agent `suricata`, 325 hits pada rentang capture):
 - **Loaded ≠ enabled.** 69.727 rule termuat dari distribusi; 53.745 yang enabled. Melaporkan angka yang salah adalah klaim yang salah.
 - **`suricata -T` valid ≠ service berjalan.** Test mode memuat konfigurasi lalu keluar. Bukti running adalah `systemctl status` — di lab ini `active (running)` sejak 07:37:13 UTC pada PID 27865.
 - **Nama interface adalah detail lingkungan.** `eth0` → `ens33` lewat `sed` bekerja di VM ini, tetapi rapuh — verifikasi selalu dengan `ip -br a` di mesin target.
-- **Agent active ≠ log terkoleksi — dan koleksi ≠ match per arah.** Agent `002` aktif membuktikan jalur `1514/tcp`. Flow outbound terbukti match `100207`, tetapi flow inbound pada sesi yang sama tidak terlihat sebagai `100208`: setiap arah rule menuntut buktinya sendiri.
-- **Satu sensor, banyak klaim yang harus dipisah.** Instalasi ✅, ruleset ✅, config test ✅, service ✅, forwarding outbound ✅, inbound ⏳. Mencampurnya menjadi satu ✅ besar adalah cara dokumentasi lab kehilangan kredibilitas.
+- **Agent active ≠ log terkoleksi — dan waktu flush penting.** Agent `002` aktif membuktikan jalur `1514/tcp`. Flow outbound match `100207` segera terlihat, sedangkan inbound `100208` baru tercatat sedetik setelah capture pertama diambil: ketiadaan sesaat bukan bukti ketidakadaan.
+- **Satu sensor, banyak klaim yang harus dipisah.** Instalasi ✅, ruleset ✅, config test ✅, service ✅, forwarding kedua arah ✅. Mencampurnya menjadi satu ✅ besar adalah cara dokumentasi lab kehilangan kredibilitas.
 
 ---
 

@@ -22,7 +22,7 @@ Fokus Phase 1 adalah membangun fondasi yang benar: server SIEM yang stabil, fire
 | Kapasitas storage | Root LVM 24 GB → **48 GB** (live, tanpa reboot) |
 | Firewall | UFW aktif, 5 rule IPv4 + IPv6 |
 | Endpoint terpantau | 2 agent `active` (Windows 11 `001` + sensor Linux `002`) |
-| Network sensor | Suricata 8.0.8 `active (running)`; 53.745 rule enabled, config test lolos di `ens33`; rule `100207` terbukti firing |
+| Network sensor | Suricata 8.0.8 `active (running)`; 53.745 rule enabled, config test lolos di `ens33`; rule `100207` & `100208` terbukti firing |
 | Alert 24 jam pertama | 319 event (131 medium, 188 low) |
 | Waktu penyelesaian | ± 1 hari kerja (termasuk troubleshooting) |
 
@@ -61,7 +61,7 @@ Fokus Phase 1 adalah membangun fondasi yang benar: server SIEM yang stabil, fire
 | :--- | :--- | :--- | :--- |
 | **endpointserver** | Ubuntu Server 24.04 LTS | `SIEM-IP` | Wazuh Manager, Indexer, Filebeat, Dashboard; LVM 48 GB; UFW |
 | **Windows_sysmon** | Windows 11 Home 26300 | `AGENT-IP` | Wazuh Agent 4.14.11, Sysmon64 (SwiftOnSecurity), PowerShell Operational |
-| **ubuntu-suricata** | Ubuntu 24.04.5 LTS (hostname `suricata`) | `SENSOR-IP` | Suricata 8.0.8 `active (running)` (53.745 rule enabled, `ens33`), Wazuh Agent `002` grup `linux-sensor` — forwarding `eve.json` outbound terbukti (`100207`), inbound `100208` pending |
+| **ubuntu-suricata** | Ubuntu 24.04.5 LTS (hostname `suricata`) | `SENSOR-IP` | Suricata 8.0.8 `active (running)` (53.745 rule enabled, `ens33`), Wazuh Agent `002` grup `linux-sensor` — forwarding `eve.json` kedua arah terbukti (`100207`/`100208`) |
 | **Host CLI** | Host OS | — | OpenCode AI CLI sebagai red team otomatis (Phase 3) |
 
 ---
@@ -363,13 +363,19 @@ Dashboard kini menampilkan dua agent `active`: `001 ThinkBook` (`default` + `win
 
 *Gambar 4.14 — Rule `100207` menyala dari agent sensor.*
 
-> **Batas klaim.** Forwarding `eve.json` outbound terbukti. Yang belum terbukti: alert inbound `100208` pada transfer balik 12 MB (tidak terlihat pada capture), mekanisme distribusi config EVE (bersama vs lokal), dan mode mirror/span (hanya `ens33` yang terlihat). Detail: dokumentasi teknis `11-suricata-linux-sensor.md`.
+**Arah inbound (`100208`).** Alert transfer balik 12 MB tercatat pukul 15:28:02 — sedetik setelah capture Gambar 4.14 diambil (15:28:01), karena itu baru terlihat pada penyaringan ulang. Rule `100208` (level 10) dengan demikian terbukti untuk arah inbound, melengkapi `100207`:
+
+![Rule 100208 menyala](../images/37-rule-100208-inbound-alert.png)
+
+*Gambar 4.15 — Rule `100208` (inbound) menyala.*
+
+> **Batas klaim.** Forwarding `eve.json` kedua arah terbukti. Yang belum terbukti: mode mirror/span (hanya `ens33` yang terlihat) dan isi aktual `linux-sensor/agent.conf` yang di-cat langsung di manager (keberadaan & validitasnya terbukti via `verify-agent-conf`). Detail: dokumentasi teknis `11-suricata-linux-sensor.md`.
 
 **Uji brute-force SSH.** Delapan attempt login gagal terkendali ke sensor menghasilkan alert bawaan `5763` (*sshd: brute force*, level 10) dan `5551` (PAM *multiple failed logins*, level 10) dari agent sensor — telemetri `auth.log` terbukti dikenali ruleset. Rule kustom `100204`/`100205` belum menyala karena uji dilakukan di luar jendela `<time>` manager (UTC).
 
 ![Alert brute force sshd](../images/34-brute-force-sshd-alerts.png)
 
-*Gambar 4.15 — Alert brute-force bawaan dari sensor Linux.*
+*Gambar 4.16 — Alert brute-force bawaan dari sensor Linux.*
 
 ---
 
@@ -425,16 +431,16 @@ sudo systemctl status wazuh-indexer wazuh-manager wazuh-dashboard --no-pager
 2. Sertifikat dashboard masih **self-signed**.
 3. Rule UFW masih `ALLOW IN Anywhere`; pembatasan per-subnet direkomendasikan.
 4. Keanggotaan grup agent kini terlihat di dashboard (`windows-endpoints` + `linux-sensor`); bukti formal `agent_groups -s/-l` belum di-capture.
-5. Rule yang belum terbukti menyala: `100202` (gate `<weekday>`, belum diuji pada akhir pekan), `100203` (login SSH sukses belum diuji picu), `100204`/`100205` (telemetri gagal login terbukti via alert bawaan `5763`; gate `<time>` UTC belum terpenuhi saat uji), `100208` (inbound; transfer balik 12 MB dilakukan tetapi alert belum terlihat). Rule `100207` outbound sudah terbukti.
+5. Rule yang belum terbukti menyala: `100202` (gate `<weekday>`, belum diuji pada akhir pekan), `100203` (login SSH sukses belum diuji picu), `100204`/`100205` (telemetri gagal login terbukti via alert bawaan `5763`; gate `<time>` UTC belum terpenuhi saat uji). Rule `100207`/`100208` kedua arah sudah terbukti.
 6. Rule `100206` (file > 10 MB) belum terbukti menyala; baru parent rule `554` yang terpicu.
 7. Channel `Security` kini dikoleksi terpusat via `agent.conf`; penghapusan blok lokal duplikat di endpoint masih perlu dipastikan (potensi `WARNING (1958)` bila keduanya aktif).
-8. Sensor jaringan baru memperlihatkan satu NIC (`ens33`); mode mirror/span dan simulasi serangan belum dibuktikan. Arah inbound flow (`100208`) juga belum terbukti meski outbound (`100207`) sudah.
+8. Sensor jaringan baru memperlihatkan satu NIC (`ens33`); mode mirror/span dan simulasi serangan belum dibuktikan.
 
 ---
 
 ## 8. Rencana Lanjutan
 
-1. **Phase 2 (lanjutan)** — Capture bukti alert inbound `100208` (filter `rule.id: 100208`) dan ulangi uji gagal login pada jendela waktu manager (01:00–14:59 WIB) untuk membuktikan rule kustom `100204`/`100205`; pastikan blok lokal channel `Security` di endpoint benar-benar terhapus agar tidak ganda dengan konfigurasi terpusat.
+1. **Phase 2 (lanjutan)** — Ulangi uji gagal login pada jendela waktu manager (01:00–14:59 WIB) untuk membuktikan rule kustom `100204`/`100205`; pastikan blok lokal channel `Security` di endpoint benar-benar terhapus agar tidak ganda dengan konfigurasi terpusat.
 2. **Phase 3** — Simulasi serangan terkendali menggunakan OpenCode AI CLI dan korelasi alert lintas layer.
 3. **Technical debt** — capture formal `agent_groups -s/-l`, pembatasan UFW per-subnet, backup konfigurasi manager, bukti alert `100202` pada akhir pekan, picu `100206` dengan berkas > 10 MB, dan bukti lalu lintas ter-mirror pada sensor.
 
@@ -442,7 +448,7 @@ sudo systemctl status wazuh-indexer wazuh-manager wazuh-dashboard --no-pager
 
 ## 9. Kesimpulan
 
-Phase 1 berhasil membangun fondasi SOC yang berfungsi: SIEM terpusat berjalan stabil, firewall aktif dengan port minimum, kredensial default telah dirotasi, dan endpoint Windows 11 mengirim telemetri yang terlihat sebagai alert di dashboard. Phase 2 menambahkan lapisan deteksi: sepuluh rule kustom bermitra MITRE yang dikompilasi di manager, dengan empat di antaranya (`100201`, `100207`, `100209`, `100210`) terbukti menyala dari simulasi yang dijalankan di sisi endpoint/sensor, serta sensor jaringan Suricata 8.0.8 dan agent Linux `002` yang aktif — dengan forwarding `eve.json` outbound terbukti dan inbound `100208` yang secara jujur masih menunggu bukti.
+Phase 1 berhasil membangun fondasi SOC yang berfungsi: SIEM terpusat berjalan stabil, firewall aktif dengan port minimum, kredensial default telah dirotasi, dan endpoint Windows 11 mengirim telemetri yang terlihat sebagai alert di dashboard. Phase 2 menambahkan lapisan deteksi: sepuluh rule kustom bermitra MITRE yang dikompilasi di manager, dengan lima di antaranya (`100201`, `100207`, `100208`, `100209`, `100210`) terbukti menyala dari simulasi yang dijalankan di sisi endpoint/sensor, serta sensor jaringan Suricata 8.0.8 dan agent Linux `002` yang aktif dengan forwarding `eve.json` kedua arah terbukti.
 
 Nilai teknis utama proyek ini bukan pada keberhasilan instalasi, melainkan pada dokumentasi kegagalan: alokasi LVM yang tidak memadai, validasi password yang tidak lazim, dan korupsi encoding konfigurasi Windows. Ketiganya merupakan kelas masalah yang paling sering ditemui saat deployment SIEM di lingkungan nyata.
 
@@ -486,3 +492,6 @@ Nilai teknis utama proyek ini bukan pada keberhasilan instalasi, melainkan pada 
 | A32 | `33-windows-endpoints-agent-conf.png` | Isi terpusat `windows-endpoints/agent.conf` (Security + Sysmon + PowerShell) |
 | A33 | `34-brute-force-sshd-alerts.png` | Alert `5763`/`5551` brute-force dari agent `002` |
 | A34 | `35-brute-force-alerts-zoom.png` | Zoom baris alert brute-force yang sama |
+| A35 | `36-thinkbook-agent-restart-events.png` | Events ThinkBook di sekitar restart agent 16:02 (sentralisasi Security) |
+| A36 | `37-rule-100208-inbound-alert.png` | Alert `100208` inbound (level 10) + `100207` dari sensor |
+| A37 | `38-brute-force-alerts-detail.png` | Detail baris `5763`/`5551`/`5760`/`5503` brute-force |

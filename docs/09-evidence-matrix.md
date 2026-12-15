@@ -56,7 +56,7 @@ Legenda status:
 | 33 | FIM real-time aktif (`550`/`553`/`554` pada `Downloads`) | [21-fim-events-downloads.png](../images/21-fim-events-downloads.png) | ✅ |
 | 34 | Policy grup `windows-endpoints` diterima agent (FIM tanpa config lokal) | [21-fim-events-downloads.png](../images/21-fim-events-downloads.png) | ✅ |
 | 35 | Rule `100206` (file > 10 MB) menyala | Parent `554` terbukti, ambang 10 MB belum terlewati | ⚠️ |
-| 36 | Channel `Security` terkelola terpusat via `agent.conf` | `cat windows-endpoints/agent.conf` memuat `Security` pada [33](../images/33-windows-endpoints-agent-conf.png); blok lokal dinyatakan dihapus di dokumentasi Part 2 (capture `ossec.log` belum ada) | ✅ |
+| 36 | Channel `Security` terkelola terpusat via `agent.conf` | `cat windows-endpoints/agent.conf` memuat `Security` pada [33](../images/33-windows-endpoints-agent-conf.png), agent restart 16:02 pada [36](../images/36-thinkbook-agent-restart-events.png); penghapusan blok lokal dinyatakan di dokumentasi Part 2 (capture `ossec.log` belum ada) | ✅ |
 | 37 | Rule `100203`–`100205` aktif | Agent Linux `002` kini ada ([27](../images/27-agents-suricata-active.png)); picu SSH belum diuji | ⏳ |
 | 38 | Rule `100207` (outbound > 10 MB) menyala, level 12 | [31-rule-100207-outbound-alert.png](../images/31-rule-100207-outbound-alert.png) | ✅ |
 | 39 | Suricata 8.0.8 terpasang, config test lolos di `ens33` | [25-suricata-config-test-ens33.png](../images/25-suricata-config-test-ens33.png) | ✅ |
@@ -67,7 +67,7 @@ Legenda status:
 | 44 | Wazuh Agent Linux 4.14.11-1 aktif via systemd | [26-wazuh-agent-linux-active.png](../images/26-wazuh-agent-linux-active.png) | ✅ |
 | 45 | Agent `002` `suricata` (Ubuntu 24.04.5, `linux-sensor`) terdaftar `active` | [27-agents-suricata-active.png](../images/27-agents-suricata-active.png) | ✅ |
 | 46 | Forwarding `eve.json` → manager & match flow (`86601` + `100207`) | [31-rule-100207-outbound-alert.png](../images/31-rule-100207-outbound-alert.png) | ✅ |
-| 47 | Rule `100208` (inbound > 10 MB) menyala | Transfer balik 12 MB dilakukan ([30](../images/30-suricata-scp-12mb-transfer-test.png)); alert `100208` tidak terlihat pada [31](../images/31-rule-100207-outbound-alert.png) | ⏳ |
+| 47 | Rule `100208` (inbound > 10 MB) menyala, level 10 | [37-rule-100208-inbound-alert.png](../images/37-rule-100208-inbound-alert.png) — pukul 15:28:02, tepat setelah capture `31` (15:28:01) | ✅ |
 | 48 | Telemetri auth Linux sensor sampai manager (PAM `5501`/`5502`, sudo `5402`) | [31-rule-100207-outbound-alert.png](../images/31-rule-100207-outbound-alert.png) | ✅ |
 | 49 | Uji brute-force SSH → alert bawaan `5763` (level 10) + `5551` (PAM multiple failed, level 10) dari agent `002` | [34-brute-force-sshd-alerts.png](../images/34-brute-force-sshd-alerts.png), zoom [35](../images/35-brute-force-alerts-zoom.png) | ✅ |
 | 50 | Rule kustom `100204`/`100205` menyala | Telemetri parent `5760`/`5503` terbukti pada [34](../images/34-brute-force-sshd-alerts.png); gate `<time>` manager (UTC) tertutup saat tes pukul 09:00 UTC | ⏳ |
@@ -98,7 +98,6 @@ Untuk menutup gap di atas, cukup tambahkan screenshot berikut (tanpa perlu mengu
 | Trigger FIM > 10 MB | `fsutil file createnew "$env:USERPROFILE\Downloads\test_12MB.zip" 12582912` lalu tunggu alert `100206` |
 | Rule `100202` pada akhir pekan | Jalankan ulang skrip logon sementara pada Sabtu/Minggu, lalu screenshot alert `100202` |
 | Event Sysmon masuk ke Wazuh | Dashboard → Threat Hunting → filter `rule.groups: sysmon` |
-| Rule `100208` (inbound flow) | Transfer balik > 10 MB, lalu Dashboard filter `rule.id: 100208` |
 | Rule `100204`/`100205` (brute kustom) | Ulangi 5–8× login gagal pada pukul 01:00–14:59 WIB (jendela 18:00–07:59 UTC manager), filter `rule.id: 100204` |
 | Rule SSH Linux (100203–100205) | Login SSH sukses/gagal dari endpoint ke sensor, verifikasi parent `5715`/`100204` |
 | Topologi sensor (NIC mirror) | `ip -br a` + bukti trafik ter-mirror (`tcpdump -i ens33`) |
