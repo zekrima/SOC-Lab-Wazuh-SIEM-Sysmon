@@ -5,6 +5,7 @@
 ![Wazuh](https://img.shields.io/badge/Wazuh-4.14.11-3C6EB4)
 ![Ubuntu](https://img.shields.io/badge/Ubuntu_Server-24.04_LTS-E95420?logo=ubuntu&logoColor=white)
 ![Windows](https://img.shields.io/badge/Windows_11-Sysmon_64-0078D4?logo=windows&logoColor=white)
+![Suricata](https://img.shields.io/badge/Suricata-8.0.8-E95420)
 ![Firewall](https://img.shields.io/badge/Firewall-UFW_5_rules-2E7D32)
 ![MITRE](https://img.shields.io/badge/MITRE_ATT%26CK-mapped-B71C1C)
 ![Phase](https://img.shields.io/badge/Phase_1-Completed-success)
@@ -20,7 +21,7 @@ A hands-on, self-hosted SOC lab: a single-node **Wazuh 4.14.11** SIEM/XDR stack 
 
 The project focuses on the part of SOC engineering that is usually skipped in tutorials: **the failure modes**. Disk exhaustion during installation, a broken LVM layout, firewall port requirements, XML/BOM corruption on the Windows agent, and password-policy validation quirks are all documented with the actual commands and the resulting terminal output.
 
-**Status:** Phase 1 complete and verified. Phase 2 (detection engineering) is in progress — custom rules are live and firing; Suricata network IDS and AI-driven attack simulation are still scoped as Phase 2–3.
+**Status:** Phase 1 complete and verified. Phase 2 (detection engineering) is in progress — custom rules are live and firing, and the Suricata Linux sensor (agent `002`) is installed and registered; `eve.json` forwarding into Wazuh still has to be verified. AI-driven attack simulation remains scoped as Phase 3.
 
 ---
 
@@ -32,7 +33,8 @@ The project focuses on the part of SOC engineering that is usually skipped in tu
 | Waktu instalasi bersih (retry) | ± 45 menit (02:47 → 03:32) | [capture](images/07-install-services-selesai.png) |
 | Storage root setelah perbaikan | 24 GB → **48 GB** (live, tanpa reboot) | ⚠️ [capture `df -h` belum ada](docs/09-evidence-matrix.md) |
 | Port firewall dibuka | 5 rule (22, 123/udp, 443, 1514, 1515) + IPv6 | [capture](images/10-ufw-status-numbered.png) |
-| Endpoint terpantau | 1 agent Windows 11 **active** | [capture](images/17-agent-windows-active.png) |
+| Endpoint terpantau | 2 agent **active** — Windows 11 (`001`) + sensor Linux (`002`) | [capture](images/27-agents-suricata-active.png) |
+| Network sensor (Suricata) | 8.0.8 terpasang, config test lolos di `ens33`, 53.745 rule enabled | [capture](images/25-suricata-config-test-ens33.png) |
 | Alert 24 jam pertama | 319 event (131 medium, 188 low) | [capture](images/14-dashboard-overview.png) |
 | Custom detection rules | 10 rule live (`100201`–`100210`), 3 terbukti firing | [capture](images/22-rule-100201-logon-alert.png) |
 | File Integrity Monitoring | Real-time pada `Downloads` & `Public` (event `550`/`553`/`554`) | [capture](images/21-fim-events-downloads.png) |
@@ -47,8 +49,8 @@ flowchart TB
         AI["OpenCode AI CLI<br/>MITRE ATT&CK playbooks"]
     end
 
-    subgraph NET["🟢 Network Guard — Phase 2 (planned)"]
-        SUR["ubuntu-suricata<br/>Ubuntu Server + Suricata IDS<br/>eve.json"]
+    subgraph NET["🟢 Network Guard — Phase 2 (installed · eve forwarding ⚠️)"]
+        SUR["ubuntu-suricata (host: suricata)<br/>Ubuntu 24.04.5 + Suricata 8.0.8<br/>53.745 rules enabled · eve.json target"]
     end
 
     subgraph END["🟠 Endpoint Victim — Phase 1 (done)"]
@@ -73,10 +75,10 @@ Legenda: garis **tebal** = sudah diimplementasikan & terverifikasi · garis **pu
 | :--- | :--- | :--- | :--- | :--- |
 | **`endpointserver`**<br/>`SIEM-IP` | Ubuntu Server 24.04 LTS | Central SIEM & XDR | Wazuh 4.14.11 All-in-One, LVM 48 GB, UFW | ✅ Live |
 | **`Windows_sysmon`**<br/>`AGENT-IP` | Windows 11 Home 26300 | Endpoint victim | Sysmon64 (SwiftOnSecurity), Wazuh Agent 4.14.11 | ✅ Active |
-| **`ubuntu-suricata`** | Ubuntu Server LTS | Network IDS | Suricata + Emerging Threats, Wazuh Agent | ⏳ Phase 2 |
+| **`ubuntu-suricata`**<br/>`SENSOR-IP` (hostname `suricata`) | Ubuntu 24.04.5 LTS | Network IDS | Suricata 8.0.8 (53.745 rule enabled, `ens33`), Wazuh Agent `002` grup `linux-sensor` | 🟡 Installed · forwarding `eve.json` ⚠️ |
 | **Host CLI** | Host OS | Autonomous red team | OpenCode AI CLI | ⏳ Phase 3 |
 
-> `SIEM-IP` dan `AGENT-IP` adalah placeholder — alamat IP asli sudah disamarkan di seluruh dokumen dan pada capture yang menampilkannya.
+> `SIEM-IP`, `AGENT-IP`, dan `SENSOR-IP` adalah placeholder — alamat IP asli sudah disamarkan di seluruh dokumen dan pada capture yang menampilkannya.
 
 > Topologi mengacu pada pola *"$0 SOC Lab — 4 VM, one laptop"* ([referensi](images/reference/referensi-diagram-soc-lab.jpeg)) yang dimodifikasi: VM Kali Linux digantikan OpenCode AI CLI untuk menghemat ±2 CPU / 4 GB RAM.
 
@@ -98,10 +100,12 @@ Legenda: garis **tebal** = sudah diimplementasikan & terverifikasi · garis **pu
 │   ├── 08-roadmap.md
 │   ├── 09-evidence-matrix.md     # Klaim ↔ bukti capture
 │   ├── 10-custom-detection-rules.md  # Phase 2: 10 rule kustom
+│   ├── 11-suricata-linux-sensor.md  # Phase 2: Suricata + agent Linux
 │   └── arsip/                    # Dokumentasi versi awal
 ├── configs/
 │   ├── local_rules.xml                # 10 custom detection rules
 │   ├── windows-endpoints-agent.conf   # agent.conf terpusat + FIM
+│   ├── linux-sensor-agent.conf        # target eve.json (belum terverifikasi)
 │   └── sysmon/README.md
 ├── scripts/
 │   ├── 00-install-wazuh-server.sh
@@ -110,7 +114,7 @@ Legenda: garis **tebal** = sudah diimplementasikan & terverifikasi · garis **pu
 │   └── 03-install-sysmon.ps1
 ├── laporan/
 │   └── laporan-implementasi.md   # Format siap Word
-├── images/                       # 22 bukti capture + 2 diagram referensi
+├── images/                       # 26 bukti capture + 2 diagram referensi
 ├── LICENSE
 └── .gitignore
 ```
@@ -124,8 +128,10 @@ Legenda: garis **tebal** = sudah diimplementasikan & terverifikasi · garis **pu
 | 1 | **Instalasi Wazuh Server** | Deployment all-in-one `wazuh-indexer`, `wazuh-manager`, `filebeat`, `wazuh-dashboard` v4.14.11 | [docs/02](docs/02-instalasi-wazuh-server.md) |
 | 2 | **Perbaikan Disk / LVM** | Instalasi gagal `No space left on device` → ekspansi LVM live 24 GB → 48 GB | [docs/03](docs/03-troubleshooting-lvm.md) |
 | 3 | **Hardening UFW** | Buka 443/1514/1515, verifikasi rule, rotasi kredensial admin | [docs/04](docs/04-hardening-ufw.md) |
-| 4 | **Agent Groups** | Grup `windows-endpoints` & `linux-sensors` + `agent.conf` terpusat | [docs/05](docs/05-agent-groups-dan-telemetri.md) |
+| 4 | **Agent Groups** | Grup `windows-endpoints` & `linux-sensor` + `agent.conf` terpusat | [docs/05](docs/05-agent-groups-dan-telemetri.md) |
 | 5 | **Instrumentasi Endpoint** | Sysmon64 + Wazuh Agent di Windows 11, perbaikan `ossec.conf` rusak | [docs/06](docs/06-windows-sysmon-agent.md) |
+| 6 | **Network Sensor (Suricata)** | Suricata 8.0.8 + ruleset 53.745 enabled di VM Linux (`ens33`), config test lolos | [docs/11](docs/11-suricata-linux-sensor.md) |
+| 7 | **Linux Agent** | Wazuh Agent `002` pada sensor, grup `linux-sensor`, status `active` | [docs/11](docs/11-suricata-linux-sensor.md) |
 
 ### 1 · Instalasi Wazuh Server
 
@@ -218,6 +224,16 @@ Sepuluh rule kustom (`100201`–`100210`) dipetakan ke MITRE ATT&CK, ditambah ke
 
 Implementasi, prosedur deployment, dan analisis keterbatasan: [docs/10-custom-detection-rules.md](docs/10-custom-detection-rules.md)
 
+### 🛡️ Network Guard — Suricata + Linux Agent
+
+VM sensor Linux (`suricata`, Ubuntu 24.04.5 LTS) kini menjalankan **Suricata 8.0.8**: `suricata-update` memuat 69.727 rule distribusi dengan **53.745 enabled**, interface diarahkan ke `ens33`, dan `suricata -T` lolos (0 rules failed). Pada VM yang sama, **Wazuh Agent 4.14.11** aktif sebagai agent `002` grup `linux-sensor` — dashboard sekarang menampilkan dua agent `active`.
+
+![Suricata config test](images/25-suricata-config-test-ens33.png)
+
+![Dua agent aktif](images/27-agents-suricata-active.png)
+
+> ⚠️ **Yang belum terbukti:** pengiriman `eve.json` ke manager dan pencocokan rule flow `100207`/`100208`. Capture membuktikan `eve.json` output terinisialisasi dalam mode test dan service di-`enable --now`, tetapi belum ada capture `status suricata`, `tail eve.json`, maupun alert Suricata di dashboard. Statusnya dicatat jujur sebagai parsial — detail dan tiga lapis bukti yang masih kurang di [docs/11](docs/11-suricata-linux-sensor.md). Catatan lain: hanya satu NIC (`ens33`) yang terlihat, sehingga visibilitas trafiknya terbatas sampai mode mirror/span dibuktikan.
+
 ---
 
 ## 🧪 Matriks Troubleshooting
@@ -246,8 +262,10 @@ Transparansi status lebih penting daripada klaim berlebihan:
 - [ ] **`Security` terkelola terpusat** — blok masih lokal di endpoint; pindahkan ke `agent.conf` lalu hapus blok lokal
 - [ ] **Rule `100202`** — butuh logon pada Sabtu/Minggu untuk bukti alert
 - [ ] **Rule `100206`** — perlu berkas > 10 MB agar ambang FIM terlewati
-- [ ] **Keanggotaan grup agent** — capture lama masih menunjukkan grup `default`; FIM membuktikan policy sampai, tetapi `agent_groups -l` belum di-capture
-- [ ] **Suricata IDS** pada VM kedua + forwarding `eve.json` (Phase 2)
+- [ ] **Verifikasi formal grup agent** — dashboard sudah menunjukkan `ThinkBook` pada `default` + `windows-endpoints` dan `suricata` pada `linux-sensor` ([capture 27](images/27-agents-suricata-active.png)); output `agent_groups -s/-l` belum di-capture
+- [x] **Suricata terpasang** — 8.0.8, 53.745 rule enabled, config test lolos di `ens33` (Phase 2)
+- [x] **Linux agent `002`** — aktif, grup `linux-sensor`, terdaftar di dashboard (Phase 2)
+- [ ] **Forwarding `eve.json`** — belum terbukti sampai ke manager; rule `100207`/`100208` menunggu bukti `tail eve.json` + alert dashboard
 - [ ] **Simulasi serangan** OpenCode AI CLI + korelasi alert lintas layer (Phase 3)
 
 Detail: [docs/08-roadmap.md](docs/08-roadmap.md) · Status bukti per klaim: [docs/09-evidence-matrix.md](docs/09-evidence-matrix.md)
@@ -274,13 +292,13 @@ powershell -ExecutionPolicy Bypass -File .\scripts\03-install-sysmon.ps1
 
 ## 🧠 Skill yang Didemonstrasikan
 
-`SIEM Deployment` · `Wazuh / XDR` · `Detection Engineering` · `MITRE ATT&CK Mapping` · `PCRE2 Rule Writing` · `Linux Administration (Ubuntu Server)` · `LVM & Storage Troubleshooting` · `Firewall Hardening (UFW)` · `Windows Event Telemetry` · `Sysmon Configuration` · `File Integrity Monitoring` · `Log Pipeline & Agent Management` · `Incident Documentation`
+`SIEM Deployment` · `Wazuh / XDR` · `Detection Engineering` · `MITRE ATT&CK Mapping` · `PCRE2 Rule Writing` · `Network IDS (Suricata)` · `EVE JSON Pipeline` · `Linux Administration (Ubuntu Server)` · `LVM & Storage Troubleshooting` · `Firewall Hardening (UFW)` · `Windows Event Telemetry` · `Sysmon Configuration` · `File Integrity Monitoring` · `Log Pipeline & Agent Management` · `Incident Documentation`
 
 ---
 
 ## ⚖️ Disclaimer
 
-Disclaimer: All activities documented in this project were conducted strictly within an isolated, self-hosted lab environment using personally owned assets solely for educational and research purposes. All IP addresses, hostnames, and credentials visible in the screenshots belong exclusively to this internal lab and are neither valid nor applicable outside of this environment. **IP addresses have been masked** — `SIEM-IP` and `AGENT-IP` are placeholders, and the captures that showed them were redacted. Never test or execute these techniques on any system or network without explicit written authorization.
+Disclaimer: All activities documented in this project were conducted strictly within an isolated, self-hosted lab environment using personally owned assets solely for educational and research purposes. All IP addresses, hostnames, and credentials visible in the screenshots belong exclusively to this internal lab and are neither valid nor applicable outside of this environment. **IP addresses have been masked** — `SIEM-IP`, `AGENT-IP`, and `SENSOR-IP` are placeholders, link-local addresses in captures were redacted, and the captures that showed them were redacted. Never test or execute these techniques on any system or network without explicit written authorization.
 
 ## 📄 Lisensi
 

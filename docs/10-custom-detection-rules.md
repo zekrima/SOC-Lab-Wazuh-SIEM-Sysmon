@@ -30,12 +30,12 @@ Tema deteksi dipilih berdasarkan **tiga pola exfiltration/initial access** yang 
 | :--- | :-: | :--- | :--- | :--- | :--- |
 | `100201` | 10 | Windows Interactive/RDP login di luar jam kerja | `60106` (Security 4624) | T1078 | ✅ **terbukti** |
 | `100202` | 10 | Windows Interactive/RDP login akhir pekan | `60106` | T1078 | ⏳ gate `<weekday>`; hari uji = Selasa |
-| `100203` | 10 | Linux SSH login sukses di luar jam kerja | `5715` (sshd) | T1078 | ⏳ butuh agent Linux |
+| `100203` | 10 | Linux SSH login sukses di luar jam kerja | `5715` (sshd) | T1078 | ⏳ agent Linux `002` ada; belum dipicu |
 | `100204` | 8 | Login gagal tunggal di luar jam kerja | group `authentication_failed` | T1110 | ⏳ belum dipicu |
 | `100205` | 12 | Brute force ≥ 5× gagal / 2 menit di luar jam kerja | korelasi `100204` | T1110.001 | ⏳ belum dipicu |
 | `100206` | 10 | File baru > 10 MB di endpoint (FIM) | `554` (syscheck) | T1105 | ⚠️ parent `554` terbukti, rule belum dipicu |
-| `100207` | 12 | Upload outbound > 10 MB | `86600` (Suricata flow) | T1048 | ⏳ butuh Suricata |
-| `100208` | 10 | Download inbound > 10 MB | `86600` (Suricata flow) | T1105 | ⏳ butuh Suricata |
+| `100207` | 12 | Upload outbound > 10 MB | `86600` (Suricata flow) | T1048 | ⏳ Suricata terpasang; EVE belum terbukti |
+| `100208` | 10 | Download inbound > 10 MB | `86600` (Suricata flow) | T1105 | ⏳ Suricata terpasang; EVE belum terbukti |
 | `100209` | 10 | Eksekusi `curl`/`wget`/`certutil`/`bitsadmin` | `61603` (Sysmon ID 1) | T1105 | ✅ **terbukti** |
 | `100210` | 12 | PowerShell ter-encode / hidden window | `61603` (Sysmon ID 1) | T1059.001 | ✅ **terbukti** |
 
@@ -258,8 +258,8 @@ Ini membuktikan dua hal: **kebijakan grup benar-benar sampai ke agent**, dan **F
 | :--- | :--- | :--- |
 | Channel `Security` hanya dikoleksi **lokal** | Tidak terkelola terpusat; hilang bila agent di-reinstall | Pindahkan blok ke `agent.conf`, lalu hapus blok lokal agar tidak dobel |
 | `100202` belum menyala | Gate `<weekday>weekends</weekday>`; hari uji = Selasa | Ulangi simulasi logon pada Sabtu/Minggu, atau uji 2 menit dengan `<weekday>` sementara lalu kembalikan |
-| Agent Linux belum ada | Rule `100203`–`100205` dorman | Menunggu Phase 2 (`ubuntu-suricata`) |
-| Suricata belum terpasang | Rule `100207`/`100208` belum teruji | Menunggu integrasi EVE JSON |
+| Agent Linux kini ada (`002`, grup `linux-sensor`) | Rule `100203`–`100205` masih dorman karena belum dipicu | Uji login SSH sukses/gagal dari endpoint, verifikasi parent rule |
+| Suricata terpasang, `eve.json` belum terbukti diteruskan | Rule `100207`/`100208` belum teruji | Verifikasi `tail eve.json` + alert `86600` di dashboard — lihat [11 §7](11-suricata-linux-sensor.md#7-integrasi-evejson-ke-wazuh---belum-terbukti) |
 | FIM aktif, `100206` belum terpicu | Ambang 10 MB belum terlewati (berkas uji 41 KB) | Ulangi `fsutil file createnew` 12 MB, tunggu event `554` |
 | Zona waktu manager | `<time>` bisa bergeser | Samakan TZ manager dengan waktu aktivitas |
 | Threshold 10 MB | Bisa memicu alert pada unduhan sah (ISO, installer) | Sesuaikan ke 50–100 MB bila noise meningkat |
@@ -275,8 +275,8 @@ Ini membuktikan dua hal: **kebijakan grup benar-benar sampai ke agent**, dan **F
 - **Uji dengan serangan mini, bukan asumsi.** Tiga perintah PowerShell di atas cukup untuk memisahkan "rule salah" dari "telemetri tidak sampai".
 - **Uji dari sumber aslinya.** Rule berbasis `4624` tidak bisa dibuktikan dengan `wazuh-logtest` yang mengabaikan jam manager, dan tidak etis "dipancing" dengan mengubah rule di server. Logon interaktif sungguhan di endpoint menghasilkan bukti yang sama kuatnya tanpa menyentuh produksi.
 - **Telemetri yang benar bisa tetap tidak match.** FIM menyala, event `554` masuk, tetapi `100206` diam karena ambang ukuran tidak terlewati. "Tidak ada alert" bukan otomatis berarti "rule rusak" — periksa parent rule-nya dulu.
-- **Deteksi berlapis butuh dependensi yang eksplisit.** Menulis rule Suricata sebelum Suricata terpasang adalah utang teknis — dicatat, bukan diklaim selesai.
+- **Deteksi berlapis butuh dependensi yang eksplisit.** Menulis rule Suricata sebelum EVE terbukti diteruskan adalah utang teknis — dicatat, bukan diklaim selesai. Sensor Suricata kini terpasang ([11](11-suricata-linux-sensor.md)); sisa utangnya tinggal bukti forwarding-nya.
 
 ---
 
-⬅️ [09 · Evidence Matrix](09-evidence-matrix.md) · 🏠 [README](../README.md)
+⬅️ [09 · Evidence Matrix](09-evidence-matrix.md) · ➡️ [11 · Suricata & Linux Sensor](11-suricata-linux-sensor.md) · 🏠 [README](../README.md)

@@ -12,7 +12,7 @@ Wazuh mendukung *centralized configuration*: file `agent.conf` di dalam direktor
 /var/ossec/etc/shared/
 ├── default/agent.conf
 ├── windows-endpoints/agent.conf
-└── linux-sensors/agent.conf
+└── linux-sensor/agent.conf   # nama aktual di dashboard: tunggal, bukan linux-sensors
 ```
 
 ---
@@ -21,7 +21,7 @@ Wazuh mendukung *centralized configuration*: file `agent.conf` di dalam direktor
 
 ```bash
 sudo /var/ossec/bin/agent_groups -a -g windows-endpoints -q
-sudo /var/ossec/bin/agent_groups -a -g linux-sensors -q
+sudo /var/ossec/bin/agent_groups -a -g linux-sensor -q
 sudo /var/ossec/bin/agent_groups -l
 ```
 
@@ -62,6 +62,21 @@ Mengapa dua channel ini:
 | Sysmon/Operational | Event ID 1 (process create), 3 (network), 11 (file create), 12/13 (registry), 22 (DNS query) |
 | PowerShell/Operational | Event ID 4104 (script block) — kunci untuk mendeteksi payload ter-encode |
 
+### 3.1 Kebijakan `linux-sensor`
+
+File: `/var/ossec/etc/shared/linux-sensor/agent.conf` — salinan referensi: [`configs/linux-sensor-agent.conf`](../configs/linux-sensor-agent.conf).
+
+```xml
+<agent_config>
+  <localfile>
+    <log_format>json</log_format>
+    <location>/var/log/suricata/eve.json</location>
+  </localfile>
+</agent_config>
+```
+
+> Nama grup aktual adalah **`linux-sensor`** (tunggal) sesuai dashboard — dokumen awal menulis `linux-sensors`. Konfigurasi di atas adalah **target**; penerapannya di manager dan sampainya `eve.json` belum terbukti dari capture — lihat [11 §7](11-suricata-linux-sensor.md#7-integrasi-evejson-ke-wazuh---belum-terbukti).
+
 ---
 
 ## 4. Validasi Sintaks
@@ -75,7 +90,7 @@ Keluaran yang diharapkan:
 ```text
 verify-agent-conf: Verifying [etc/shared/default/agent.conf]
 verify-agent-conf: Verifying [etc/shared/windows-endpoints/agent.conf]
-verify-agent-conf: Verifying [etc/shared/linux-sensors/agent.conf]
+verify-agent-conf: Verifying [etc/shared/linux-sensor/agent.conf]
 verify-agent-conf: OK
 ```
 
@@ -116,13 +131,18 @@ Namun pada Phase 2 ada bukti kuat bahwa kebijakan grup **sudah sampai** ke endpo
 
 ![FIM events pada Downloads](../images/21-fim-events-downloads.png)
 
-Ini menunjukkan agent praktis menerima `agent.conf` grup `windows-endpoints`, tetapi **belum diverifikasi langsung** (dashboard lama masih menampilkan `default`). Verifikasi formal tetap perlu:
+**Pembaruan berikutnya:** daftar agent di dashboard kini menunjukkan `ThinkBook` (ID `001`) pada grup `default` **dan** `windows-endpoints`, serta sensor `suricata` (ID `002`) pada grup `linux-sensor` — keduanya `active`:
+
+![Dua agent aktif dengan grup](../images/27-agents-suricata-active.png)
+
+Ini menutup substansi gap keanggotaan: grup yang dituju benar-benar dipakai. Yang masih kurang hanya bukti formal dari CLI di manager:
 
 ```bash
 sudo /var/ossec/bin/agent_groups -s -i 001
+sudo /var/ossec/bin/agent_groups -s -i 002
 ```
 
-Expected: `windows-endpoints`. Status di [09 · Evidence Matrix](09-evidence-matrix.md) tetap ⚠️ sampai capture perintah ini ada.
+Expected: `001` → `windows-endpoints`, `002` → `linux-sensor`. Status formal tetap ⚠️ sampai capture perintah ini ada — lihat [09 · Evidence Matrix](09-evidence-matrix.md).
 
 > Jangan mengklaim selesai sebelum output perintah di atas benar-benar menunjukkan grup yang dituju. Prinsip ini berlaku untuk seluruh dokumentasi di repo ini — lihat [09 · Evidence Matrix](09-evidence-matrix.md).
 
@@ -132,9 +152,10 @@ Expected: `windows-endpoints`. Status di [09 · Evidence Matrix](09-evidence-mat
 
 ## 7. Pelajaran
 
-- `agent.conf` **tidak** otomatis berlaku pada agent yang masih di grup `default`.
+- `agent.conf` **tidak** otomatis berlaku pada agent yang masih di grup `default` saja.
 - `verify-agent-conf` mencegah manager gagal restart karena satu tag XML salah.
-- Perubahan grup ≠ perubahan nama agent. Nama (`ThinkBook`) dan grup (`windows-endpoints`) adalah dua atribut berbeda di dashboard.
+- Perubahan grup ≠ perubahan nama agent. Nama (`ThinkBook`, `suricata`) dan grup (`windows-endpoints`, `linux-sensor`) adalah dua atribut berbeda di dashboard. Satu agent juga bisa berada di lebih dari satu grup sekaligus (`001` kini pada `default` + `windows-endpoints`).
+- Ejaan nama grup harus persis sama dengan pendaftaran: dokumen awal menulis `linux-sensors`, pendaftaran aktual memakai `linux-sensor`.
 
 ---
 

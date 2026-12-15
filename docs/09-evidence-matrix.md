@@ -31,9 +31,9 @@ Legenda status:
 | 15 | Navigasi dashboard (agents, MITRE, dll.) | [15-dashboard-menu.png](../images/15-dashboard-menu.png) | ✅ |
 | 16 | Endpoint Windows 11 terdaftar & active | [17-agent-windows-active.png](../images/17-agent-windows-active.png) | ✅ |
 | 17 | LVM root diperluas ke 48 GB | *tidak ada capture `df -h`* — hanya terlihat dari instalasi yang berhasil | ⚠️ |
-| 18 | Grup `windows-endpoints` dibuat | *tidak ada capture `agent_groups -l`* | ⚠️ |
+| 18 | Grup `windows-endpoints` dibuat & dipakai | Agent `001` tercatat pada `default` + `windows-endpoints` di [27](../images/27-agents-suricata-active.png) | ✅ |
 | 19 | `verify-agent-conf: OK` | *tidak ada capture* | ⚠️ |
-| 20 | Agent berada di grup `windows-endpoints` | Capture menunjukkan grup `default` | ⚠️ |
+| 20 | Agent berada di grup `windows-endpoints` | Dashboard [27](../images/27-agents-suricata-active.png) menunjukkan `default` + `windows-endpoints`; capture formal `agent_groups -l` masih pending | ✅ |
 | 21 | Sysmon64 terpasang & menghasilkan event | Terbukti tidak langsung: rule `92213` (Sysmon FileCreate) menyala pada [19](../images/19-custom-rule-alerts.png) | ✅ |
 | 22 | Password admin dirotasi | Capture asli memuat password plaintext sehingga **dihapus** dari repo; bukti diganti transkrip teks di [04](04-hardening-ufw.md) | ⚠️ |
 | 23 | `wazuh-install-files.tar` dihapus | Terlihat pada capture [06](../images/06-reinstall-setelah-cleanup.png) (`rm -f`) | ✅ |
@@ -57,8 +57,16 @@ Legenda status:
 | 34 | Policy grup `windows-endpoints` diterima agent (FIM tanpa config lokal) | [21-fim-events-downloads.png](../images/21-fim-events-downloads.png) | ✅ |
 | 35 | Rule `100206` (file > 10 MB) menyala | Parent `554` terbukti, ambang 10 MB belum terlewati | ⚠️ |
 | 36 | Channel `Security` terkelola terpusat via `agent.conf` | Override masih lokal di endpoint | ⚠️ |
-| 37 | Rule `100203`–`100205` aktif | Dormant — belum ada agent Linux | ⏳ |
-| 38 | Rule `100207`/`100208` aktif | Dormant — Suricata belum terpasang | ⏳ |
+| 37 | Rule `100203`–`100205` aktif | Agent Linux `002` kini ada ([27](../images/27-agents-suricata-active.png)); picu SSH belum diuji | ⏳ |
+| 38 | Rule `100207`/`100208` aktif | Sensor Suricata terpasang ([25](../images/25-suricata-config-test-ens33.png)); forwarding EVE & picu flow belum terbukti | ⚠️ |
+| 39 | Suricata 8.0.8 terpasang, config test lolos di `ens33` | [25-suricata-config-test-ens33.png](../images/25-suricata-config-test-ens33.png) | ✅ |
+| 40 | `suricata-update`: 69.727 rule termuat, 53.745 enabled tertulis | [24-suricata-rules-update.png](../images/24-suricata-rules-update.png) | ✅ |
+| 41 | Interface sensor `ens33` terkonfigurasi (`eth0→ens33`) | [25-suricata-config-test-ens33.png](../images/25-suricata-config-test-ens33.png) | ✅ |
+| 42 | Service Suricata `enable --now` | Prompt kembali tanpa error pada [25](../images/25-suricata-config-test-ens33.png); capture `systemctl status` belum ada | ⚠️ |
+| 43 | Output `eve.json` terinisialisasi (mode test) | Tercantum pada output `suricata -T` di [25](../images/25-suricata-config-test-ens33.png) | ⚠️ |
+| 44 | Wazuh Agent Linux 4.14.11-1 aktif via systemd | [26-wazuh-agent-linux-active.png](../images/26-wazuh-agent-linux-active.png) | ✅ |
+| 45 | Agent `002` `suricata` (Ubuntu 24.04.5, `linux-sensor`) terdaftar `active` | [27-agents-suricata-active.png](../images/27-agents-suricata-active.png) | ✅ |
+| 46 | Forwarding `eve.json` → manager & match `86600`/`100207`/`100208` | *Belum ada `tail eve.json`/alert dashboard* | ⏳ |
 
 ---
 
@@ -66,9 +74,8 @@ Legenda status:
 
 | # | Klaim | Status |
 | :-: | :--- | :---: |
-| 39 | Suricata IDS berjalan & mengirim EVE JSON | ⏳ |
-| 40 | Simulasi serangan via OpenCode AI CLI | ⏳ |
-| 41 | Korelasi alert lintas layer (endpoint + network) | ⏳ |
+| 47 | Simulasi serangan via OpenCode AI CLI | ⏳ |
+| 48 | Korelasi alert lintas layer (endpoint + network) | ⏳ |
 
 ---
 
@@ -87,6 +94,12 @@ Untuk menutup gap di atas, cukup tambahkan screenshot berikut (tanpa perlu mengu
 | Trigger FIM > 10 MB | `fsutil file createnew "$env:USERPROFILE\Downloads\test_12MB.zip" 12582912` lalu tunggu alert `100206` |
 | Rule `100202` pada akhir pekan | Jalankan ulang skrip logon sementara pada Sabtu/Minggu, lalu screenshot alert `100202` |
 | Event Sysmon masuk ke Wazuh | Dashboard → Threat Hunting → filter `rule.groups: sysmon` |
+| Status service Suricata | `sudo systemctl status suricata --no-pager` |
+| `eve.json` terisi & diteruskan | `sudo tail -f /var/log/suricata/eve.json` (event `flow`/`alert`), lalu Dashboard → agent `002` |
+| Alert Suricata di Wazuh | Dashboard → Threat Hunting → `agent.id: 002` + filter `rule.id: 86600` |
+| Trigger flow > 10 MB (100207/100208) | Transfer berkas > 10 MB melewati sensor, tunggu alert `100207`/`100208` |
+| Rule SSH Linux (100203–100205) | Login SSH sukses/gagal dari endpoint ke sensor, verifikasi parent `5715`/`100204` |
+| Topologi sensor (NIC mirror) | `ip -br a` + bukti trafik ter-mirror (`tcpdump -i ens33`) |
 
 Setelah capture ditambahkan, ubah status ⚠️ menjadi ✅ di tabel ini dan di README.
 
@@ -95,7 +108,7 @@ Setelah capture ditambahkan, ubah status ⚠️ menjadi ✅ di tabel ini dan di 
 ## Catatan Keamanan Repositori
 
 - Tidak ada password, kunci privat, atau `client.keys` yang disertakan.
-- IP pada dokumen diganti placeholder (`SIEM-IP`, `AGENT-IP`, `SUBNET-*`); capture yang menampilkannya sudah diredaksi.
+- IP pada dokumen diganti placeholder (`SIEM-IP`, `AGENT-IP`, `SENSOR-IP`, `SUBNET-*`); capture yang menampilkannya sudah diredaksi (termasuk alamat link-local `fe80::…` pada capture sensor).
 - Sertifikat dan kredensial Wazuh **tidak** di-commit. Jika ingin membagikan konfigurasi, gunakan placeholder.
 - Sebelum push, jalankan pemeriksaan:
 

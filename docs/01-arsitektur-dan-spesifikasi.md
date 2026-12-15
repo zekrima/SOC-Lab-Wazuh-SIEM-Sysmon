@@ -9,7 +9,7 @@ Dokumen ini menjelaskan desain, pembagian peran node, alur data, dan batasan lin
 | Tujuan | Pendekatan |
 | :--- | :--- |
 | Visibilitas **host/endpoint** | Sysmon64 pada Windows 11 → Wazuh Agent → Manager |
-| Visibilitas **jaringan** | Suricata IDS pada VM Linux → EVE JSON → Manager *(Phase 2)* |
+| Visibilitas **jaringan** | Suricata IDS pada VM Linux → EVE JSON → Manager *(sensor terpasang; forwarding belum terverifikasi — [11](11-suricata-linux-sensor.md))* |
 | Korelasi terpusat | Satu Wazuh Manager sebagai *single source of truth* alert |
 | Efisiensi resource | Tanpa VM Kali Linux; simulasi serangan via OpenCode AI CLI *(Phase 3)* |
 | Realisme operasional | Firewall aktif, kredensial dirotasi, agent dikelola per-grup |
@@ -31,11 +31,13 @@ Dokumen ini menjelaskan desain, pembagian peran node, alur data, dan batasan lin
 +-------------------------+                     +-------------------------+
 |   NETWORK GUARD NODE    |                     |   ENDPOINT VICTIM NODE  |
 |   ubuntu-suricata       |                     |   Windows_sysmon        |
-|   Ubuntu Server +       |                     |   Windows 11 +          |
-|   Suricata IDS + Agent  |                     |   Sysmon + Agent        |
+|   (host: suricata)      |                     |   Windows 11 +          |
+|   Ubuntu 24.04.5 +      |                     |   Sysmon + Agent        |
+|   Suricata 8.0.8 +      |                     |                         |
+|   Agent (002)           |                     |                         |
 +------------+------------+                     +------------+------------+
              |                                               |
-             | EVE JSON Logs (1514/TCP)                      | EventChannel (1514/TCP)
+             | EVE JSON (target 1514/TCP) ⚠️                  | EventChannel (1514/TCP)
              +-----------------------+-----------------------+
                                      v
                    +-----------------------------------+
@@ -81,9 +83,19 @@ Komponen Wazuh:
 | Telemetri | Sysmon64 + `Microsoft-Windows-PowerShell/Operational` |
 | Status | `active`, last keep alive tercatat di dashboard |
 
-### 3.3 `ubuntu-suricata` — Network Guard *(Phase 2)*
+### 3.3 `ubuntu-suricata` — Network Guard *(Phase 2, terpasang)*
 
-Rencana: Ubuntu Server LTS, Suricata + `suricata-update` (Emerging Threats), mirror/span port lab, Wazuh Agent grup `linux-sensors`, forward `/var/log/suricata/eve.json`.
+| Item | Nilai |
+| :--- | :--- |
+| Hostname | `suricata` (user: `suricata`) |
+| OS | Ubuntu 24.04.5 LTS |
+| IP | `SENSOR-IP` (segmen berbeda — lihat catatan §5) |
+| Interface | `ens33` tunggal (+ `lo`) terlihat pada `ip -br a` |
+| Suricata | `8.0.8 RELEASE`, mode IDS; `suricata-update`: 69.727 rule termuat, **53.745 enabled**; `suricata -T` lolos di `ens33` |
+| Agent | Wazuh Agent 4.14.11, ID `002`, grup `linux-sensor`, status `active` |
+| Forwarding | `/var/log/suricata/eve.json` → manager **belum terverifikasi** — lihat [11 §7](11-suricata-linux-sensor.md#7-integrasi-evejson-ke-wazuh---belum-terbukti) |
+
+Rencana awal dua NIC (management + mirror/span) dan forwarding `eve.json` belum terbukti dari capture yang ada — lihat [11 · Suricata Network Sensor](11-suricata-linux-sensor.md).
 
 ### 3.4 Host CLI — Autonomous Red Team *(Phase 3)*
 
@@ -117,9 +129,10 @@ sequenceDiagram
 ## 5. Catatan Jaringan
 
 - Manager berada di `SUBNET-MANAGER`, agent Windows di `SUBNET-ENDPOINT`. Ini konsekuensi dari mode jaringan VM (NAT/bridged berbeda) dan tetap valid selama agent dapat menjangkau `1514/tcp` manager.
+- Sensor Linux (`SENSOR-IP`, interface `ens33`) berada pada segmen jaringan virtual yang berbeda lagi. Capture `ip -br a` hanya menunjukkan satu interface non-loopback — mode mirror/span untuk melihat trafik antar-VM lain belum dibuktikan.
 - Untuk lab yang lebih bersih, disarankan menempatkan seluruh node pada satu segmen host-only (mis. `192.168.56.0/24`) agar rule firewall bisa dibatasi per-subnet.
 
-> **Redaksi alamat.** `SIEM-IP`, `AGENT-IP`, `SUBNET-MANAGER`, dan `SUBNET-ENDPOINT` adalah placeholder. Alamat asli laboratorium diganti agar repositori tetap aman dibagikan; capture yang menampilkannya ([`14`](../images/14-dashboard-overview.png), [`15`](../images/15-dashboard-menu.png), [`17`](../images/17-agent-windows-active.png)) sudah diredaksi.
+> **Redaksi alamat.** `SIEM-IP`, `AGENT-IP`, `SENSOR-IP`, `SUBNET-MANAGER`, dan `SUBNET-ENDPOINT` adalah placeholder. Alamat asli laboratorium diganti agar repositori tetap aman dibagikan; capture yang menampilkannya ([`14`](../images/14-dashboard-overview.png), [`15`](../images/15-dashboard-menu.png), [`17`](../images/17-agent-windows-active.png), [`24`](../images/24-suricata-rules-update.png), [`25`](../images/25-suricata-config-test-ens33.png), [`27`](../images/27-agents-suricata-active.png)) sudah diredaksi.
 
 ---
 
@@ -129,7 +142,7 @@ sequenceDiagram
 | :--- | :--- | :--- |
 | Endpoint Windows | Eksekusi PowerShell ter-encode (T1059.001) | Sysmon Event ID 1, PowerShell 4104 |
 | Endpoint Windows | Discovery perintah sistem (T1082) | Sysmon Event ID 1 |
-| Jaringan | Port scanning / service discovery (T1046) | Suricata *(Phase 2)* |
+| Jaringan | Port scanning / service discovery (T1046) | Suricata terpasang — deteksi menunggu forwarding EVE terverifikasi *(Phase 2)* |
 | Server SIEM | Akses tidak sah ke dashboard | UFW + log auth |
 
 ---

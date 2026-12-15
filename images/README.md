@@ -26,6 +26,10 @@ Semua screenshot diambil pada 15 Desember 2026 dari lingkungan lab. Nama file me
 | `21-fim-events-downloads.png` | FIM `Downloads`: event `550`/`553`/`554` pada agent | [10](../docs/10-custom-detection-rules.md) |
 | `22-rule-100201-logon-alert.png` | Rule `100201` menyala — logon type 2 `soc_lab_test` | [10](../docs/10-custom-detection-rules.md) |
 | `23-custom-rules-timeline.png` | `100210` + `92213` menyala lintas waktu | [10](../docs/10-custom-detection-rules.md) |
+| `24-suricata-rules-update.png` | `suricata-update`: 69.727 rule termuat, 53.745 enabled; `ip -br a` (`ens33`) | [11](../docs/11-suricata-linux-sensor.md) |
+| `25-suricata-config-test-ens33.png` | `suricata -T` lolos di `ens33` (8.0.8, 53.745 rules), lalu `enable --now` | [11](../docs/11-suricata-linux-sensor.md) |
+| `26-wazuh-agent-linux-active.png` | `wazuh-agent` 4.14.11-1 `active (running)` pada sensor Linux | [11](../docs/11-suricata-linux-sensor.md) |
+| `27-agents-suricata-active.png` | Dashboard: agent `001` ThinkBook + `002` suricata (`linux-sensor`), keduanya active | [11](../docs/11-suricata-linux-sensor.md) |
 | `reference/referensi-diagram-soc-lab.jpeg` | Diagram referensi topologi 4 VM | [01](../docs/01-arsitektur-dan-spesifikasi.md) |
 
 ## Catatan
@@ -33,5 +37,6 @@ Semua screenshot diambil pada 15 Desember 2026 dari lingkungan lab. Nama file me
 - **Nomor 16 tidak ada.** Capture rotasi password memuat kredensial plaintext; file dihapus dari repositori. Langkah tersebut didokumentasikan sebagai transkrip teks di [04](../docs/04-hardening-ufw.md).
 - Capture `18`–`20` berasal dari Phase 2 (custom detection rules) dan diambil pada 15 Desember 2026 pukul 13:36–13:43.
 - Capture `21`–`23` diambil setelah pengujian dari sisi endpoint pada 15 Desember 2026 pukul 14:17–14:19 (rule `100201` menyala 14:15:45 WIB).
-- Capture belum tersedia untuk: `df -h` setelah resize LVM, `agent_groups -l`, `verify-agent-conf`, status Sysmon64. Daftar lengkap ada di [09 · Evidence Matrix](../docs/09-evidence-matrix.md).
-- Seluruh IP sudah disamarkan: `SIEM-IP` (manager) dan `AGENT-IP` (endpoint). Capture `14`, `15`, dan `17` diredaksi pada address bar dan kolom `IP address`.
+- Capture `24`–`27` berasal dari instalasi sensor jaringan pada 15 Desember 2026 (07:32–07:43 UTC / 14:32–14:46 WIB): ruleset Suricata, config test, agent Linux, dan daftar dua agent di dashboard.
+- Capture belum tersedia untuk: `df -h` setelah resize LVM, `agent_groups -l`, `verify-agent-conf`, status Sysmon64, `systemctl status suricata`, dan `tail eve.json` — daftar lengkap di [09 · Evidence Matrix](../docs/09-evidence-matrix.md).
+- Seluruh IP sudah disamarkan: `SIEM-IP` (manager), `AGENT-IP` (endpoint Windows), `SENSOR-IP` (sensor Linux). Capture `14`, `15`, dan `17` diredaksi pada address bar dan kolom `IP address`; capture `24`, `25`, dan `27` diredaksi pada output `ip -br a` (termasuk link-local `fe80::…`) dan kolom `IP address`.

@@ -6,21 +6,25 @@ Phase 1 selesai: SIEM hidup, firewall aktif, endpoint terpantau. Berikut rencana
 
 ## Phase 2 — Network Visibility & Detection Engineering
 
-### 2.1 Deploy `ubuntu-suricata`
+### 2.1 Deploy `ubuntu-suricata` — 🟡 terpasang, forwarding belum terverifikasi
 
-| Langkah | Perintah / Aksi | Kriteria Selesai |
-| :--- | :--- | :--- |
-| Provision VM | Ubuntu Server LTS, 2 vCPU / 2 GB, 2 NIC (management + mirror) | `ip a` menunjukkan dua interface |
-| Instal Suricata | `sudo apt install -y suricata` | `suricata --build-info` OK |
-| Update ruleset | `sudo suricata-update` | `emerging.rules` terunduh |
-| Konfigurasi interface | `af-packet: interface: <lab-if>` di `/etc/suricata/suricata.yaml` | `suricata -T -c ...` valid |
-| Jalankan service | `sudo systemctl enable --now suricata` | `active (running)` |
-| Verifikasi EVE | `tail -f /var/log/suricata/eve.json` | Muncul event `flow`/`alert` |
+Detail implementasi: **[11 · Suricata Network Sensor & Linux Agent](11-suricata-linux-sensor.md)**.
 
-### 2.2 Integrasi ke Wazuh
+| Langkah | Perintah / Aksi | Kriteria Selesai | Status |
+| :--- | :--- | :--- | :---: |
+| Provision VM | Ubuntu Server, 2 vCPU / 2 GB, 2 NIC (management + mirror) | `ip a` menunjukkan dua interface | ⚠️ 2 CPU terbukti (`suricata -T`); hanya `ens33` (+`lo`) yang terlihat — NIC mirror belum terbukti |
+| Instal Suricata | Suricata `8.0.8 RELEASE` | Versi terbukti dari output `suricata -T` | ✅ (perintah instalasi tidak ter-capture) |
+| Update ruleset | `sudo suricata-update` | Ruleset tertulis & enabled | ✅ 69.727 termuat, **53.745 enabled** |
+| Konfigurasi interface | `interface: ens33` di `/etc/suricata/suricata.yaml` (`sed eth0→ens33`) | `suricata -T -c ...` valid | ✅ config test lolos, 0 rules failed |
+| Jalankan service | `sudo systemctl enable --now suricata` | `active (running)` | ⚠️ perintah dijalankan; capture `status` belum ada |
+| Verifikasi EVE | `tail -f /var/log/suricata/eve.json` | Muncul event `flow`/`alert` | ⏳ belum di-capture |
+
+### 2.2 Integrasi ke Wazuh — ⏳ belum terbukti
+
+Salinan referensi target: [`configs/linux-sensor-agent.conf`](../configs/linux-sensor-agent.conf) (nama grup aktual: `linux-sensor`, tunggal).
 
 ```xml
-<!-- /var/ossec/etc/shared/linux-sensors/agent.conf -->
+<!-- /var/ossec/etc/shared/linux-sensor/agent.conf -->
 <agent_config>
   <localfile>
     <log_format>json</log_format>
@@ -29,7 +33,7 @@ Phase 1 selesai: SIEM hidup, firewall aktif, endpoint terpantau. Berikut rencana
 </agent_config>
 ```
 
-Kriteria selesai: alert Suricata muncul di dashboard dengan `decoder.name: json` dan rule ID Suricata.
+Kriteria selesai: alert Suricata muncul di dashboard dengan `decoder.name: json` dan rule ID Suricata. Sampai capture tersebut ada, integrasi ini **tidak** diklaim selesai — `eve.json` baru terbukti terinisialisasi pada mode test.
 
 ### 2.3 Custom Detection Rules (`local_rules.xml`) — ✅ SELESAI
 
@@ -42,8 +46,8 @@ Kriteria selesai: alert Suricata muncul di dashboard dengan `decoder.name: json`
 | `100210` Encoded PowerShell | T1059.001 | Sysmon ID 1 | ✅ terbukti menyala |
 | `100202` Logon akhir pekan | T1078 | Security `60106` | ⏳ gate `<weekday>`, uji pada Sabtu/Minggu |
 | `100206` File > 10 MB (FIM) | T1105 | syscheck `554` | ⚠️ parent `554` terbukti, rule belum terpicu |
-| `100203`–`100205` SSH & brute force | T1078/T1110 | sshd | ⏳ butuh agent Linux |
-| `100207`/`100208` Flow > 10 MB | T1048/T1105 | Suricata `86600` | ⏳ butuh Suricata |
+| `100203`–`100205` SSH & brute force | T1078/T1110 | sshd | ⏳ agent Linux `002` ada, belum diuji picu |
+| `100207`/`100208` Flow > 10 MB | T1048/T1105 | Suricata `86600` | ⏳ sensor terpasang, forwarding EVE belum terbukti |
 
 Sisa pekerjaan detection engineering:
 
@@ -51,7 +55,9 @@ Sisa pekerjaan detection engineering:
 - [ ] Bukti alert `100202` dari logon pada akhir pekan
 - [ ] Picu `100206` dengan berkas > 10 MB
 - [ ] Rule *System Discovery* (T1082) dan *Network Service Discovery* (T1046)
-- [ ] Uji rule Suricata (`100207`/`100208`) setelah sensor jaringan hidup
+- [ ] Verifikasi forwarding `eve.json`: capture `systemctl status suricata`, `tail /var/log/suricata/eve.json`, dan alert agent `002` (`decoder.name: json`) di dashboard
+- [ ] Uji rule Suricata (`100207`/`100208`) dengan transfer > 10 MB setelah forwarding terbukti
+- [ ] Uji rule SSH Linux (`100203`–`100205`) — agent `002` sudah ada, picu login dari endpoint belum dilakukan
 - [ ] `wazuh-logtest` sebagai unit test ruleset sebelum deploy
 
 Implementasi nyata (bukan contoh) ada di [`configs/local_rules.xml`](../configs/local_rules.xml):
@@ -106,7 +112,7 @@ Kriteria selesai: satu skenario menghasilkan alert di **dua** sumber (Sysmon + S
 
 | Item | Prioritas | Catatan |
 | :--- | :--- | :--- |
-| Verifikasi ulang grup agent `windows-endpoints` | Tinggi | Capture masih menunjukkan `default` |
+| Verifikasi ulang grup agent `windows-endpoints` | Sedang | Dashboard kini sudah menunjukkan `windows-endpoints` + `linux-sensor`; capture formal `agent_groups -s/-l` belum ada |
 | Capture `agent_groups -l` dan `verify-agent-conf` | Tinggi | Melengkapi bukti Tahap 4 |
 | Capture `df -h` sebelum & sesudah LVM | Sedang | Bukti kuantitatif resize |
 | Batasi rule UFW ke subnet lab | Sedang | Saat ini `ALLOW IN Anywhere` |
