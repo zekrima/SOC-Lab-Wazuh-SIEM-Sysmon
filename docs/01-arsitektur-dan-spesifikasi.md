@@ -80,7 +80,7 @@ Komponen Wazuh:
 | OS | Windows 11 Home Single Language `10.0.26300` |
 | IP | `AGENT-IP` (segmen berbeda dari manager — lihat catatan §5) |
 | Agent | Wazuh Agent 4.14.11, terdaftar sebagai `ThinkBook` (ID `001`) |
-| Telemetri | Sysmon64 + `Microsoft-Windows-PowerShell/Operational` |
+| Telemetri | Security (4624/4625) + Sysmon64 + `Microsoft-Windows-PowerShell/Operational` (terpusat via `windows-endpoints/agent.conf`) |
 | Status | `active`, last keep alive tercatat di dashboard |
 
 ### 3.3 `ubuntu-suricata` — Network Guard *(Phase 2, terpasang)*

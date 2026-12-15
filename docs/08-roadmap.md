@@ -30,6 +30,10 @@ Salinan referensi target: [`configs/linux-sensor-agent.conf`](../configs/linux-s
     <log_format>json</log_format>
     <location>/var/log/suricata/eve.json</location>
   </localfile>
+  <localfile>
+    <log_format>syslog</log_format>
+    <location>/var/log/auth.log</location>
+  </localfile>
 </agent_config>
 ```
 
@@ -46,14 +50,16 @@ Kriteria selesai: alert Suricata muncul di dashboard dengan `decoder.name: json`
 | `100210` Encoded PowerShell | T1059.001 | Sysmon ID 1 | ✅ terbukti menyala |
 | `100202` Logon akhir pekan | T1078 | Security `60106` | ⏳ gate `<weekday>`, uji pada Sabtu/Minggu |
 | `100206` File > 10 MB (FIM) | T1105 | syscheck `554` | ⚠️ parent `554` terbukti, rule belum terpicu |
-| `100203`–`100205` SSH & brute force | T1078/T1110 | sshd | ⏳ agent Linux `002` ada, belum diuji picu |
+| `100203` SSH sukses di luar jam kerja | T1078 | sshd `5715` | ⏳ agent Linux `002` ada; login sukses belum diuji picu |
+| `100204`/`100205` Gagal login & brute force | T1110/T1110.001 | sshd/PAM `5760`/`5503` | ⏳ parent telemetri terbukti (alert bawaan `5763` level 10); gate `<time>` UTC belum terpenuhi saat uji |
 | `100207` Upload outbound > 10 MB | T1048 | Suricata flow `86600` | ✅ terbukti menyala ×2 dari `scp` 12 MB (level 12) |
 | `100208` Download inbound > 10 MB | T1105 | Suricata flow `86600` | ⏳ transfer balik dilakukan, alert belum terlihat pada capture |
 
 Sisa pekerjaan detection engineering:
 
-- [ ] Pindahkan channel `Security` dari `ossec.conf` lokal ke `agent.conf` grup `windows-endpoints`, lalu hapus blok lokal (hindari event ganda)
+- [x] Channel `Security` kini terpusat di `agent.conf` grup `windows-endpoints` (capture [`33`](../images/33-windows-endpoints-agent-conf.png)); sisa: pastikan blok lokal di endpoint benar-benar terhapus agar tidak ganda
 - [ ] Bukti alert `100202` dari logon pada akhir pekan
+- [ ] Bukti alert kustom `100204`/`100205` — ulangi login gagal pada pukul 01:00–14:59 WIB (jendela manager UTC); alert bawaan `5763` sudah terbukti
 - [ ] Picu `100206` dengan berkas > 10 MB
 - [ ] Rule *System Discovery* (T1082) dan *Network Service Discovery* (T1046)
 - [ ] Capture bukti alert inbound `100208` (filter `rule.id: 100208` setelah transfer balik > 10 MB) dan periksa arah field `flow.bytes_*`

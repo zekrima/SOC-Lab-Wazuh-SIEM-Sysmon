@@ -39,26 +39,40 @@ File: `/var/ossec/etc/shared/windows-endpoints/agent.conf`
 
 ```xml
 <agent_config>
-  <!-- Proses, network connection, file create, registry, driver load -->
+  <!-- Windows Security Event Log (Logon/Logoff 4624, Failed Logon 4625) -->
+  <localfile>
+    <location>Security</location>
+    <log_format>eventchannel</log_format>
+  </localfile>
+
+  <!-- Sysmon Operational Telemetry (SwiftOnSecurity Config):
+       Event ID 1, 3, 11, 12/13, 22 -->
   <localfile>
     <location>Microsoft-Windows-Sysmon/Operational</location>
     <log_format>eventchannel</log_format>
   </localfile>
 
-  <!-- Script block logging: mendeteksi encoded/obfuscated PowerShell (T1059.001) -->
+  <!-- PowerShell Operational Logging: script block 4104 (T1059.001) -->
   <localfile>
     <location>Microsoft-Windows-PowerShell/Operational</location>
     <log_format>eventchannel</log_format>
   </localfile>
+
+  <syscheck>
+    <disabled>no</disabled>
+    <directories check_all="yes" realtime="yes">C:\Users\*\Downloads</directories>
+    <directories check_all="yes" realtime="yes">C:\Users\Public</directories>
+  </syscheck>
 </agent_config>
 ```
 
-Salinan siap pakai: [`configs/windows-endpoints-agent.conf`](../configs/windows-endpoints-agent.conf). Versi yang dipakai pada Phase 2 menambahkan blok `syscheck` (FIM real-time) — lihat [10 · Custom Detection Rules](10-custom-detection-rules.md).
+Salinan siap pakai (sesuai isi aktual di manager, capture [`33`](../images/33-windows-endpoints-agent-conf.png)): [`configs/windows-endpoints-agent.conf`](../configs/windows-endpoints-agent.conf). Riwayat channel `Security` — dari override lokal menjadi terpusat — didokumentasikan di [10 §4.1](10-custom-detection-rules.md).
 
-Mengapa dua channel ini:
+Mengapa channel-channel ini:
 
 | Channel | Nilai deteksi |
 | :--- | :--- |
+| Security | Event 4624 (logon) / 4625 (gagal logon) — sumber rule `100201`/`100202` |
 | Sysmon/Operational | Event ID 1 (process create), 3 (network), 11 (file create), 12/13 (registry), 22 (DNS query) |
 | PowerShell/Operational | Event ID 4104 (script block) — kunci untuk mendeteksi payload ter-encode |
 
@@ -72,10 +86,14 @@ File: `/var/ossec/etc/shared/linux-sensor/agent.conf` — salinan referensi: [`c
     <log_format>json</log_format>
     <location>/var/log/suricata/eve.json</location>
   </localfile>
+  <localfile>
+    <log_format>syslog</log_format>
+    <location>/var/log/auth.log</location>
+  </localfile>
 </agent_config>
 ```
 
-> Nama grup aktual adalah **`linux-sensor`** (tunggal) sesuai dashboard — dokumen awal menulis `linux-sensors`. Forwarding `eve.json` kini **terbukti terjadi** (rule `100207` menyala dari agent `002`); yang belum ter-capture hanya mekanisme distribusinya (konfigurasi bersama via manager vs lokal di agent) — lihat [11 §7](11-suricata-linux-sensor.md).
+> Nama grup aktual adalah **`linux-sensor`** (tunggal) sesuai dashboard — dokumen awal menulis `linux-sensors`. Forwarding `eve.json` **terbukti terjadi** (rule `100207` menyala dari agent `002`), dan berkas bersama ini terbukti ada & valid di manager (`verify-agent-conf: OK` untuk ketiga grup, capture [`32`](../images/32-verify-agent-conf-ok.png)). Blok `auth.log` adalah sumber telemetri PAM/sshd yang terbukti pada uji brute-force — lihat [11 §7](11-suricata-linux-sensor.md).
 
 ---
 
@@ -94,7 +112,7 @@ verify-agent-conf: Verifying [etc/shared/linux-sensor/agent.conf]
 verify-agent-conf: OK
 ```
 
-Jika ada kesalahan XML, tool akan menunjuk file dan barisnya — selalu jalankan sebelum restart manager.
+Jika ada kesalahan XML, tool akan menunjuk file dan barisnya — selalu jalankan sebelum restart manager. Keluaran di atas kini **terbukti nyata** (capture [`32`](../images/32-verify-agent-conf-ok.png)), termasuk validasi grup `linux-sensor`.
 
 ---
 

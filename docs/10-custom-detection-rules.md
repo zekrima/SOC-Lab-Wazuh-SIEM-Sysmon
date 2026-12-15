@@ -31,8 +31,8 @@ Tema deteksi dipilih berdasarkan **tiga pola exfiltration/initial access** yang 
 | `100201` | 10 | Windows Interactive/RDP login di luar jam kerja | `60106` (Security 4624) | T1078 | ✅ **terbukti** |
 | `100202` | 10 | Windows Interactive/RDP login akhir pekan | `60106` | T1078 | ⏳ gate `<weekday>`; hari uji = Selasa |
 | `100203` | 10 | Linux SSH login sukses di luar jam kerja | `5715` (sshd) | T1078 | ⏳ agent Linux `002` ada; belum dipicu |
-| `100204` | 8 | Login gagal tunggal di luar jam kerja | group `authentication_failed` | T1110 | ⏳ belum dipicu |
-| `100205` | 12 | Brute force ≥ 5× gagal / 2 menit di luar jam kerja | korelasi `100204` | T1110.001 | ⏳ belum dipicu |
+| `100204` | 8 | Login gagal tunggal di luar jam kerja | group `authentication_failed` | T1110 | ⏳ parent `5760`/`5503` terbukti; gate `<time>` tertutup saat uji |
+| `100205` | 12 | Brute force ≥ 5× gagal / 2 menit di luar jam kerja | korelasi `100204` | T1110.001 | ⏳ butuh `100204` (jendela waktu manager) |
 | `100206` | 10 | File baru > 10 MB di endpoint (FIM) | `554` (syscheck) | T1105 | ⚠️ parent `554` terbukti, rule belum dipicu |
 | `100207` | 12 | Upload outbound > 10 MB | `86600` (Suricata flow) | T1048 | ✅ **terbukti** |
 | `100208` | 10 | Download inbound > 10 MB | `86600` (Suricata flow) | T1105 | ⏳ transfer balik dilakukan; alert belum terlihat |
@@ -81,6 +81,12 @@ Ini memisahkan *signal* (satu login gagal, level 8) dari *incident* (brute force
 
 ```xml
 <agent_config>
+  <!-- Windows Security Event Log (Logon/Logoff 4624, Failed Logon 4625) -->
+  <localfile>
+    <location>Security</location>
+    <log_format>eventchannel</log_format>
+  </localfile>
+
   <localfile>
     <location>Microsoft-Windows-Sysmon/Operational</location>
     <log_format>eventchannel</log_format>
@@ -101,9 +107,9 @@ Ini memisahkan *signal* (satu login gagal, level 8) dari *incident* (brute force
 
 FIM `realtime="yes"` pada `Downloads` dan `Public` dipilih karena kedua direktori itu jalur paling umum untuk *dropper* dan unduhan pengguna. `check_all="yes"` diperlukan agar atribut ukuran ikut dilaporkan — rule `100206` mencocokkan string `Size: <angka>` dari event syscheck.
 
-### 4.1 Override lokal: channel `Security`
+### 4.1 Channel `Security`: dari override lokal menjadi terpusat
 
-Blok `agent.conf` di atas **tidak** mengoleksi channel `Security`, sehingga event `4624` tidak pernah sampai ke manager dan rule `100201`/`100202` akan dorman. Karena itu channel tersebut diaktifkan langsung di `ossec.conf` endpoint (`C:\Program Files (x86)\ossec-agent\ossec.conf`) sebagai *override* lokal:
+Awalnya blok `agent.conf` di atas **tidak** mengoleksi channel `Security`, sehingga event `4624` tidak pernah sampai ke manager dan rule `100201`/`100202` akan dorman. Karena itu channel tersebut pertama kali diaktifkan langsung di `ossec.conf` endpoint (`C:\Program Files (x86)\ossec-agent\ossec.conf`) sebagai *override* lokal — dan dengan cara itulah rule `100201` terbukti menyala (§6.2):
 
 ```xml
 <localfile>
@@ -112,7 +118,7 @@ Blok `agent.conf` di atas **tidak** mengoleksi channel `Security`, sehingga even
 </localfile>
 ```
 
-Prosedur yang dijalankan di endpoint (elevated):
+Prosedur override lokal yang dijalankan di endpoint (elevated):
 
 ```powershell
 Copy-Item "C:\Program Files (x86)\ossec-agent\ossec.conf" `
@@ -124,7 +130,9 @@ Restart-Service WazuhSvc
 Dua catatan teknis dari penerapan nyata:
 
 1. **Tulis file sebagai ASCII tanpa BOM.** Wazuh agent menolak `ossec.conf` ber-BOM dengan `ERROR: (1226): Error reading XML file ... line 0`. `Out-File`/`Set-Content` di PowerShell 5.1 menulis UTF-8 BOM secara default — gunakan `[IO.File]::WriteAllText($path, $xml, [Text.ASCIIEncoding]::new())`.
-2. **Ini utang teknis, bukan solusi akhir.** Konfigurasi lokal tidak terkelola terpusat dan akan hilang bila agent di-reinstall. Jalur yang benar adalah menambahkan blok yang sama ke `agent.conf` grup `windows-endpoints`; saat itu blok lokal **harus dihapus** agar event tidak terkirim ganda.
+2. **Override lokal adalah utang teknis, bukan solusi akhir.** Konfigurasi lokal tidak terkelola terpusat dan akan hilang bila agent di-reinstall.
+
+**Status terkini: sudah terpusat.** `windows-endpoints/agent.conf` di manager kini memuat blok `Security` sebagai entri pertama (capture [`33`](../images/33-windows-endpoints-agent-conf.png); isi lengkapnya di [`configs/windows-endpoints-agent.conf`](../configs/windows-endpoints-agent.conf)), dan `verify-agent-conf` melaporkan OK untuk ketiga grup (capture [`32`](../images/32-verify-agent-conf-ok.png)). Dokumentasi Part 2 menyatakan entri duplikat `Security` pada `ossec.conf` lokal ThinkBook telah dihapus untuk menghilangkan `WARNING: (1958): Log file 'Security' is duplicated` — penghapusan itu belum dibuktikan capture `ossec.log`, jadi bila warning duplikasi muncul lagi, periksa blok lokalnya terlebih dahulu.
 
 Verifikasi bahwa channel benar-benar dibaca (`C:\Program Files (x86)\ossec-agent\ossec.log`):
 
@@ -275,7 +283,7 @@ scp /tmp/test_12MB.bin sistema@SIEM-IP:/tmp/uploaded_12MB.bin
 
 | Hal | Dampak | Tindakan |
 | :--- | :--- | :--- |
-| Channel `Security` hanya dikoleksi **lokal** | Tidak terkelola terpusat; hilang bila agent di-reinstall | Pindahkan blok ke `agent.conf`, lalu hapus blok lokal agar tidak dobel |
+| Channel `Security` kini dikoleksi terpusat via `agent.conf` | Bila blok lokal masih ada, event dapat terkirim ganda (`WARNING (1958)`) | Pastikan blok lokal di `ossec.conf` endpoint benar-benar terhapus; verifikasi via `ossec.log` |
 | `100202` belum menyala | Gate `<weekday>weekends</weekday>`; hari uji = Selasa | Ulangi simulasi logon pada Sabtu/Minggu, atau uji 2 menit dengan `<weekday>` sementara lalu kembalikan |
 | Agent Linux kini ada (`002`, grup `linux-sensor`) | Rule `100203`–`100205` masih dorman karena belum dipicu | Uji login SSH sukses/gagal dari endpoint, verifikasi parent rule |
 | Forwarding EVE outbound terbukti, `100208` belum terlihat | Rule `100207` menyala ✅; arah inbound belum ada buktinya | Capture filter `rule.id: 100208` setelah transfer balik — lihat [11 §7](11-suricata-linux-sensor.md) |

@@ -35,6 +35,7 @@ The project focuses on the part of SOC engineering that is usually skipped in tu
 | Port firewall dibuka | 5 rule (22, 123/udp, 443, 1514, 1515) + IPv6 | [capture](images/10-ufw-status-numbered.png) |
 | Endpoint terpantau | 2 agent **active** — Windows 11 (`001`) + sensor Linux (`002`) | [capture](images/27-agents-suricata-active.png) |
 | Network sensor (Suricata) | 8.0.8 `active (running)`, 53.745 rule enabled, config test lolos di `ens33`; rule `100207` terbukti firing | [capture](images/31-rule-100207-outbound-alert.png) |
+| Uji brute-force SSH | 8× login gagal terkendali → alert bawaan `5763` + `5551` (level 10) dari agent `002` | [capture](images/34-brute-force-sshd-alerts.png) |
 | Alert 24 jam pertama | 319 event (131 medium, 188 low) | [capture](images/14-dashboard-overview.png) |
 | Custom detection rules | 10 rule live (`100201`–`100210`), 4 terbukti firing | [capture](images/31-rule-100207-outbound-alert.png) |
 | File Integrity Monitoring | Real-time pada `Downloads` & `Public` (event `550`/`553`/`554`) | [capture](images/21-fim-events-downloads.png) |
@@ -114,7 +115,7 @@ Legenda: garis **tebal** = sudah diimplementasikan & terverifikasi · garis **pu
 │   └── 03-install-sysmon.ps1
 ├── laporan/
 │   └── laporan-implementasi.md   # Format siap Word
-├── images/                       # 30 bukti capture + 2 diagram referensi
+├── images/                       # 34 bukti capture + 2 diagram referensi
 ├── LICENSE
 └── .gitignore
 ```
@@ -238,6 +239,10 @@ VM sensor Linux (`suricata`, Ubuntu 24.04.5 LTS) kini menjalankan **Suricata 8.0
 
 > ⚠️ **Yang masih belum terbukti:** rule inbound `100208` tidak terlihat pada capture yang sama (transfer balik 12 MB juga dilakukan), dan hanya satu NIC (`ens33`) yang terlihat sehingga visibilitas trafiknya terbatas sampai mode mirror/span dibuktikan. Detail per lapis bukti di [docs/11](docs/11-suricata-linux-sensor.md).
 
+**Uji brute-force SSH.** Delapan attempt login gagal terkendali ke sensor memicu alert bawaan `5763` (*sshd: brute force*, level 10) dan `5551` (PAM *multiple failed logins*, level 10) dari agent `002` — telemetri `auth.log` Linux terbukti sampai dan dikenali ruleset. Rule kustom `100204`/`100205` belum menyala karena uji dilakukan di luar jendela `<time>` manager (09:00 UTC):
+
+![Alert brute force sshd](images/34-brute-force-sshd-alerts.png)
+
 ---
 
 ## 🧪 Matriks Troubleshooting
@@ -263,7 +268,7 @@ Transparansi status lebih penting daripada klaim berlebihan:
 - [x] **Custom detection rules** — 10 rule live, 4 terbukti firing (Phase 2)
 - [x] **FIM real-time** pada `Downloads` & `Public` — policy grup diterima agent
 - [x] **Channel `Security`** — aktif; rule `100201` terbukti menyala (level 10)
-- [ ] **`Security` terkelola terpusat** — blok masih lokal di endpoint; pindahkan ke `agent.conf` lalu hapus blok lokal
+- [x] **Channel `Security` terpusat** — kini di `windows-endpoints/agent.conf` ([capture](images/33-windows-endpoints-agent-conf.png)); verifikasi `agent.conf` ketiga grup OK ([capture](images/32-verify-agent-conf-ok.png))
 - [ ] **Rule `100202`** — butuh logon pada Sabtu/Minggu untuk bukti alert
 - [ ] **Rule `100206`** — perlu berkas > 10 MB agar ambang FIM terlewati
 - [ ] **Verifikasi formal grup agent** — dashboard sudah menunjukkan `ThinkBook` pada `default` + `windows-endpoints` dan `suricata` pada `linux-sensor` ([capture 27](images/27-agents-suricata-active.png)); output `agent_groups -s/-l` belum di-capture

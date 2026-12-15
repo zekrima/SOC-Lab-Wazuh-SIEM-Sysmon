@@ -171,7 +171,7 @@ Kebijakan telemetri untuk grup `windows-endpoints` menarik dua channel:
 
 Tujuannya memastikan event process creation (Sysmon ID 1) dan script block logging (PowerShell 4104) tersedia untuk deteksi teknik `T1059.001`.
 
-**Status:** konfigurasi telah disusun dan divalidasi sintaksnya. Dashboard kini menunjukkan `ThinkBook` pada `default` + `windows-endpoints` dan sensor `suricata` pada `linux-sensor` (keduanya `active`); bukti formal `agent_groups -s/-l` masih menyusul.
+**Status:** konfigurasi telah disusun dan divalidasi — `verify-agent-conf` melaporkan OK untuk ketiga grup (`default`, `windows-endpoints`, `linux-sensor`). Dashboard kini menunjukkan `ThinkBook` pada `default` + `windows-endpoints` dan sensor `suricata` pada `linux-sensor` (keduanya `active`); bukti formal `agent_groups -s/-l` masih menyusul. Channel `Security` kini termasuk dalam kebijakan terpusat `windows-endpoints`.
 
 ---
 
@@ -365,6 +365,12 @@ Dashboard kini menampilkan dua agent `active`: `001 ThinkBook` (`default` + `win
 
 > **Batas klaim.** Forwarding `eve.json` outbound terbukti. Yang belum terbukti: alert inbound `100208` pada transfer balik 12 MB (tidak terlihat pada capture), mekanisme distribusi config EVE (bersama vs lokal), dan mode mirror/span (hanya `ens33` yang terlihat). Detail: dokumentasi teknis `11-suricata-linux-sensor.md`.
 
+**Uji brute-force SSH.** Delapan attempt login gagal terkendali ke sensor menghasilkan alert bawaan `5763` (*sshd: brute force*, level 10) dan `5551` (PAM *multiple failed logins*, level 10) dari agent sensor — telemetri `auth.log` terbukti dikenali ruleset. Rule kustom `100204`/`100205` belum menyala karena uji dilakukan di luar jendela `<time>` manager (UTC).
+
+![Alert brute force sshd](../images/34-brute-force-sshd-alerts.png)
+
+*Gambar 4.15 — Alert brute-force bawaan dari sensor Linux.*
+
 ---
 
 ## 5. Verifikasi
@@ -419,16 +425,16 @@ sudo systemctl status wazuh-indexer wazuh-manager wazuh-dashboard --no-pager
 2. Sertifikat dashboard masih **self-signed**.
 3. Rule UFW masih `ALLOW IN Anywhere`; pembatasan per-subnet direkomendasikan.
 4. Keanggotaan grup agent kini terlihat di dashboard (`windows-endpoints` + `linux-sensor`); bukti formal `agent_groups -s/-l` belum di-capture.
-5. Rule yang belum terbukti menyala: `100202` (gate `<weekday>`, belum diuji pada akhir pekan), `100203`–`100205` (agent Linux `002` ada dan telemetri PAM/sudo terbukti, picu SSH belum diuji), `100208` (inbound; transfer balik 12 MB dilakukan tetapi alert belum terlihat). Rule `100207` outbound sudah terbukti.
+5. Rule yang belum terbukti menyala: `100202` (gate `<weekday>`, belum diuji pada akhir pekan), `100203` (login SSH sukses belum diuji picu), `100204`/`100205` (telemetri gagal login terbukti via alert bawaan `5763`; gate `<time>` UTC belum terpenuhi saat uji), `100208` (inbound; transfer balik 12 MB dilakukan tetapi alert belum terlihat). Rule `100207` outbound sudah terbukti.
 6. Rule `100206` (file > 10 MB) belum terbukti menyala; baru parent rule `554` yang terpicu.
-7. Channel `Security` dikoleksi lewat `ossec.conf` lokal endpoint, belum terkelola terpusat via `agent.conf`.
+7. Channel `Security` kini dikoleksi terpusat via `agent.conf`; penghapusan blok lokal duplikat di endpoint masih perlu dipastikan (potensi `WARNING (1958)` bila keduanya aktif).
 8. Sensor jaringan baru memperlihatkan satu NIC (`ens33`); mode mirror/span dan simulasi serangan belum dibuktikan. Arah inbound flow (`100208`) juga belum terbukti meski outbound (`100207`) sudah.
 
 ---
 
 ## 8. Rencana Lanjutan
 
-1. **Phase 2 (lanjutan)** — Capture bukti alert inbound `100208` (filter `rule.id: 100208`) dan verifikasi mekanisme config `eve.json` di manager; pindahkan blok channel `Security` dari `ossec.conf` lokal endpoint ke `agent.conf` grup agar terkelola terpusat (lalu hapus blok lokal).
+1. **Phase 2 (lanjutan)** — Capture bukti alert inbound `100208` (filter `rule.id: 100208`) dan ulangi uji gagal login pada jendela waktu manager (01:00–14:59 WIB) untuk membuktikan rule kustom `100204`/`100205`; pastikan blok lokal channel `Security` di endpoint benar-benar terhapus agar tidak ganda dengan konfigurasi terpusat.
 2. **Phase 3** — Simulasi serangan terkendali menggunakan OpenCode AI CLI dan korelasi alert lintas layer.
 3. **Technical debt** — capture formal `agent_groups -s/-l`, pembatasan UFW per-subnet, backup konfigurasi manager, bukti alert `100202` pada akhir pekan, picu `100206` dengan berkas > 10 MB, dan bukti lalu lintas ter-mirror pada sensor.
 
@@ -476,3 +482,7 @@ Nilai teknis utama proyek ini bukan pada keberhasilan instalasi, melainkan pada 
 | A28 | `29-suricata-eve-config-active.png` | Config `alert`/`flow` EVE + `is-active` kedua service |
 | A29 | `30-suricata-scp-12mb-transfer-test.png` | Uji transfer 12 MB via `scp` dua arah |
 | A30 | `31-rule-100207-outbound-alert.png` | Alert `100207` ×2 + `86601` + PAM/sudo dari sensor |
+| A31 | `32-verify-agent-conf-ok.png` | `verify-agent-conf` OK untuk ketiga grup |
+| A32 | `33-windows-endpoints-agent-conf.png` | Isi terpusat `windows-endpoints/agent.conf` (Security + Sysmon + PowerShell) |
+| A33 | `34-brute-force-sshd-alerts.png` | Alert `5763`/`5551` brute-force dari agent `002` |
+| A34 | `35-brute-force-alerts-zoom.png` | Zoom baris alert brute-force yang sama |

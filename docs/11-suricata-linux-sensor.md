@@ -160,7 +160,7 @@ Tiga lapis bukti yang sebelumnya terpisah kini terpenuhi untuk arah **outbound**
 | Lapis | Bukti | Status |
 | :--- | :--- | :--- |
 | 1. `eve.json` terisi event | Baris `stats` dari `eve.json` terlihat pada capture; konfigurasi `alert`/`flow` terverifikasi via `grep` pada `suricata.yaml` | ✅ (perintah `tail` di luar frame capture) |
-| 2. Agent mengoleksi `eve.json` | Alert Suricata dari agent `002` sampai ke dashboard (lapis 3). Mekanisme persisnya — `agent.conf` bersama vs konfigurasi lokal — tidak ter-capture | ✅ (mekanisme ⚠️) |
+| 2. Agent mengoleksi `eve.json` | Alert Suricata dari agent `002` sampai ke dashboard (lapis 3); berkas bersama `linux-sensor/agent.conf` ada dan valid di manager (`verify-agent-conf: OK`, capture [`32`](../images/32-verify-agent-conf-ok.png)) dengan isi eve.json + `auth.log` per dokumentasi Part 2 | ✅ |
 | 3. Manager mem-match event | Rule kustom `100207` (level 12) menyala 2× dan rule bawaan Suricata `86601` menyala dari agent `suricata` | ✅ |
 
 Verifikasi konfigurasi output dan kesehatan kedua service:
@@ -202,7 +202,7 @@ Dua hal yang ditunjukkan capture ini:
 1. **Pipeline EVE utuh end-to-end untuk outbound.** `100207` hanya bisa match pada field `flow.bytes_toserver` dari event EVE yang didecode manager — jadi rantai Suricata → `eve.json` → Wazuh Agent `002` → Manager → ruleset terbukti berjalan, bukan sekadar terkonfigurasi. Rule bawaan `86601` (keluarga decoder Suricata) ikut menyala sebagai penguat.
 2. **Telemetri auth Linux juga sampai.** Alert PAM (`5501`/`5502`) dan sudo (`5402`) dari agent yang sama membuktikan koleksi log autentikasi host Linux bekerja — prasyarat lebih dekat untuk rule SSH `100203`–`100205`, meski picu SSH-nya sendiri belum dilakukan.
 
-Konfigurasi koleksi yang dibutuhkan (referensi di repo: [`configs/linux-sensor-agent.conf`](../configs/linux-sensor-agent.conf)):
+Konfigurasi koleksi yang dibutuhkan (salinan repo: [`configs/linux-sensor-agent.conf`](../configs/linux-sensor-agent.conf)):
 
 ```xml
 <!-- /var/ossec/etc/shared/linux-sensor/agent.conf -->
@@ -211,12 +211,33 @@ Konfigurasi koleksi yang dibutuhkan (referensi di repo: [`configs/linux-sensor-a
     <log_format>json</log_format>
     <location>/var/log/suricata/eve.json</location>
   </localfile>
+  <localfile>
+    <log_format>syslog</log_format>
+    <location>/var/log/auth.log</location>
+  </localfile>
 </agent_config>
 ```
 
 > ⚠️ **Yang belum terbukti: `100208` (inbound).** Transfer balik 12 MB juga dilakukan pada simulasi yang sama, tetapi alert `100208` **tidak terlihat** pada capture dashboard (9 baris teratas). Bisa jadi berada di bawah lipatan hasil, terbawa flush flow berikutnya, atau arah `bytes_toclient` dari sudut pandang sensor tidak terpenuhi seperti asumsi rule. Karena itu `100208` tetap ⏳ sampai capture dengan filter `rule.id: 100208` ada — outbound terbukti tidak otomatis berarti inbound terbukti.
 
 IP dan fingerprint kunci host SSH pada capture transfer disamarkan (`SIEM-IP`, `FP-REDACTED`).
+
+### 7.2 Uji brute-force SSH → alert bawaan `5763`/`5551`
+
+Dilakukan 8 attempt login SSH dengan password **salah yang disengaja** dari host lab ke sensor (`SENSOR-IP:22`) dalam ±50 detik (16:00 WIB). Seluruh attempt ditolak (`Access denied`) — tujuan uji ini membangkitkan telemetri kegagalan login, bukan menebak kredensial asli.
+
+Hasil di dashboard (agent `suricata`, 325 hits pada rentang capture):
+
+| Waktu | Rule | Level | Deskripsi |
+| :--- | :-: | :-: | :--- |
+| 16:01:16 | `5762` | 4 | sshd: connection reset |
+| 16:01:02 | `5763` | 10 | sshd: brute force trying to get access to the system. Authentication failed. |
+| 16:01:00 | `5551` | 10 | PAM: Multiple failed logins in a small period of time. |
+| 16:00:20–16:00:54 | `5760`/`5503` | 5 | sshd: authentication failed. / PAM: User login failed. (berulang per attempt) |
+
+![Alert brute force sshd](../images/34-brute-force-sshd-alerts.png)
+
+**Interpretasi jujur.** Ini membuktikan telemetri kegagalan login Linux sampai ke manager dan ruleset bawaan **mengenali pola brute force** (`5763` + `5551`, keduanya level 10). Namun rule **kustom** `100204`/`100205` **tidak** menyala pada uji ini: tes dilakukan pukul 09:00 UTC, di luar jendela `<time>18:00 - 07:59</time>` versi manager (UTC). Mengulang 5–8 attempt yang sama pada pukul 01:00–14:59 WIB akan menguji gate kustom tersebut secara sah — tanpa mengubah rule apa pun.
 
 ---
 
@@ -226,7 +247,8 @@ IP dan fingerprint kunci host SSH pada capture transfer disamarkan (`SIEM-IP`, `
 | :--- | :--- | :--- |
 | Satu NIC (`ens33`) terlihat | Trafik antar-node mungkin tidak terlihat sensor | Buktikan mode jaringan; tambah NIC mirror/span bila perlu |
 | Rule `100208` (inbound) belum terlihat | Transfer balik 12 MB tidak menghasilkan alert yang ter-capture | Capture dengan filter `rule.id: 100208`; periksa arah field `flow.bytes_*` dari sudut pandang sensor |
-| Mekanisme config `eve.json` tidak ter-capture | Tidak jelas apakah dari `agent.conf` bersama atau konfigurasi lokal agent | Capture `verify-agent-conf` di manager + isi `linux-sensor/agent.conf` aktual |
+| Mekanisme config `eve.json` | Berkas bersama terbukti ada & valid (`verify-agent-conf: OK`); isi aktual per dokumentasi Part 2 (eve.json + auth.log) belum di-cat langsung di manager | Capture `cat …/linux-sensor/agent.conf` di manager bila ingin bukti isi |
+| Rule kustom `100204`/`100205` belum teruji | Uji brute dilakukan di luar jendela `<time>` manager (09:00 UTC); baru rule bawaan `5763`/`5551` yang terbukti | Ulangi attempt gagal pada 01:00–14:59 WIB, filter `rule.id: 100204` |
 | Rule SSH Linux belum diuji | `100203`–`100205` masih dorman meski agent `002` dan telemetri PAM/sudo terbukti | Uji login SSH sukses/gagal dari endpoint, verifikasi parent `5715` |
 | Instalasi paket tidak ter-capture | Reproduksi persis repo Suricata 8.0.8 tidak terdokumentasi | Dokumentasikan perintah apt/sumber paket bila repo dirombak |
 
