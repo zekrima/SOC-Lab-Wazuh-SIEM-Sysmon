@@ -6,7 +6,7 @@ Phase 1 selesai: SIEM hidup, firewall aktif, endpoint terpantau. Berikut rencana
 
 ## Phase 2 — Network Visibility & Detection Engineering
 
-### 2.1 Deploy `ubuntu-suricata` — 🟡 terpasang, forwarding belum terverifikasi
+### 2.1 Deploy `ubuntu-suricata` — ✅ terpasang & terbukti (outbound)
 
 Detail implementasi: **[11 · Suricata Network Sensor & Linux Agent](11-suricata-linux-sensor.md)**.
 
@@ -16,10 +16,10 @@ Detail implementasi: **[11 · Suricata Network Sensor & Linux Agent](11-suricata
 | Instal Suricata | Suricata `8.0.8 RELEASE` | Versi terbukti dari output `suricata -T` | ✅ (perintah instalasi tidak ter-capture) |
 | Update ruleset | `sudo suricata-update` | Ruleset tertulis & enabled | ✅ 69.727 termuat, **53.745 enabled** |
 | Konfigurasi interface | `interface: ens33` di `/etc/suricata/suricata.yaml` (`sed eth0→ens33`) | `suricata -T -c ...` valid | ✅ config test lolos, 0 rules failed |
-| Jalankan service | `sudo systemctl enable --now suricata` | `active (running)` | ⚠️ perintah dijalankan; capture `status` belum ada |
-| Verifikasi EVE | `tail -f /var/log/suricata/eve.json` | Muncul event `flow`/`alert` | ⏳ belum di-capture |
+| Jalankan service | `sudo systemctl enable --now suricata` | `active (running)` | ✅ `active (running)` sejak 07:37:13 UTC, PID 27865 |
+| Verifikasi EVE | `tail -f /var/log/suricata/eve.json` | Muncul event `flow`/`alert` | ✅ Event flow terbukti sampai ke dashboard (`100207` + `86601`); perintah `tail` di luar frame capture |
 
-### 2.2 Integrasi ke Wazuh — ⏳ belum terbukti
+### 2.2 Integrasi ke Wazuh — ✅ SELESAI (outbound); `100208` pending
 
 Salinan referensi target: [`configs/linux-sensor-agent.conf`](../configs/linux-sensor-agent.conf) (nama grup aktual: `linux-sensor`, tunggal).
 
@@ -33,7 +33,7 @@ Salinan referensi target: [`configs/linux-sensor-agent.conf`](../configs/linux-s
 </agent_config>
 ```
 
-Kriteria selesai: alert Suricata muncul di dashboard dengan `decoder.name: json` dan rule ID Suricata. Sampai capture tersebut ada, integrasi ini **tidak** diklaim selesai — `eve.json` baru terbukti terinisialisasi pada mode test.
+Kriteria selesai: alert Suricata muncul di dashboard dengan `decoder.name: json` dan rule ID Suricata. **Terpenuhi untuk outbound**: transfer 12 MB via `scp` memicu `100207` (level 12) dari agent `002` — lihat [11 §7](11-suricata-linux-sensor.md). Sisa: bukti alert inbound `100208` pada transfer balik dengan filter `rule.id: 100208`.
 
 ### 2.3 Custom Detection Rules (`local_rules.xml`) — ✅ SELESAI
 
@@ -47,7 +47,8 @@ Kriteria selesai: alert Suricata muncul di dashboard dengan `decoder.name: json`
 | `100202` Logon akhir pekan | T1078 | Security `60106` | ⏳ gate `<weekday>`, uji pada Sabtu/Minggu |
 | `100206` File > 10 MB (FIM) | T1105 | syscheck `554` | ⚠️ parent `554` terbukti, rule belum terpicu |
 | `100203`–`100205` SSH & brute force | T1078/T1110 | sshd | ⏳ agent Linux `002` ada, belum diuji picu |
-| `100207`/`100208` Flow > 10 MB | T1048/T1105 | Suricata `86600` | ⏳ sensor terpasang, forwarding EVE belum terbukti |
+| `100207` Upload outbound > 10 MB | T1048 | Suricata flow `86600` | ✅ terbukti menyala ×2 dari `scp` 12 MB (level 12) |
+| `100208` Download inbound > 10 MB | T1105 | Suricata flow `86600` | ⏳ transfer balik dilakukan, alert belum terlihat pada capture |
 
 Sisa pekerjaan detection engineering:
 
@@ -55,8 +56,7 @@ Sisa pekerjaan detection engineering:
 - [ ] Bukti alert `100202` dari logon pada akhir pekan
 - [ ] Picu `100206` dengan berkas > 10 MB
 - [ ] Rule *System Discovery* (T1082) dan *Network Service Discovery* (T1046)
-- [ ] Verifikasi forwarding `eve.json`: capture `systemctl status suricata`, `tail /var/log/suricata/eve.json`, dan alert agent `002` (`decoder.name: json`) di dashboard
-- [ ] Uji rule Suricata (`100207`/`100208`) dengan transfer > 10 MB setelah forwarding terbukti
+- [ ] Capture bukti alert inbound `100208` (filter `rule.id: 100208` setelah transfer balik > 10 MB) dan periksa arah field `flow.bytes_*`
 - [ ] Uji rule SSH Linux (`100203`–`100205`) — agent `002` sudah ada, picu login dari endpoint belum dilakukan
 - [ ] `wazuh-logtest` sebagai unit test ruleset sebelum deploy
 

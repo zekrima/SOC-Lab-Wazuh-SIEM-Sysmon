@@ -75,7 +75,7 @@ File: `/var/ossec/etc/shared/linux-sensor/agent.conf` — salinan referensi: [`c
 </agent_config>
 ```
 
-> Nama grup aktual adalah **`linux-sensor`** (tunggal) sesuai dashboard — dokumen awal menulis `linux-sensors`. Konfigurasi di atas adalah **target**; penerapannya di manager dan sampainya `eve.json` belum terbukti dari capture — lihat [11 §7](11-suricata-linux-sensor.md#7-integrasi-evejson-ke-wazuh---belum-terbukti).
+> Nama grup aktual adalah **`linux-sensor`** (tunggal) sesuai dashboard — dokumen awal menulis `linux-sensors`. Forwarding `eve.json` kini **terbukti terjadi** (rule `100207` menyala dari agent `002`); yang belum ter-capture hanya mekanisme distribusinya (konfigurasi bersama via manager vs lokal di agent) — lihat [11 §7](11-suricata-linux-sensor.md).
 
 ---
 

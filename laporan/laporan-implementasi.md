@@ -22,7 +22,7 @@ Fokus Phase 1 adalah membangun fondasi yang benar: server SIEM yang stabil, fire
 | Kapasitas storage | Root LVM 24 GB → **48 GB** (live, tanpa reboot) |
 | Firewall | UFW aktif, 5 rule IPv4 + IPv6 |
 | Endpoint terpantau | 2 agent `active` (Windows 11 `001` + sensor Linux `002`) |
-| Network sensor | Suricata 8.0.8 terpasang; 53.745 rule enabled, config test lolos di `ens33` (forwarding `eve.json` belum terverifikasi) |
+| Network sensor | Suricata 8.0.8 `active (running)`; 53.745 rule enabled, config test lolos di `ens33`; rule `100207` terbukti firing |
 | Alert 24 jam pertama | 319 event (131 medium, 188 low) |
 | Waktu penyelesaian | ± 1 hari kerja (termasuk troubleshooting) |
 
@@ -61,7 +61,7 @@ Fokus Phase 1 adalah membangun fondasi yang benar: server SIEM yang stabil, fire
 | :--- | :--- | :--- | :--- |
 | **endpointserver** | Ubuntu Server 24.04 LTS | `SIEM-IP` | Wazuh Manager, Indexer, Filebeat, Dashboard; LVM 48 GB; UFW |
 | **Windows_sysmon** | Windows 11 Home 26300 | `AGENT-IP` | Wazuh Agent 4.14.11, Sysmon64 (SwiftOnSecurity), PowerShell Operational |
-| **ubuntu-suricata** | Ubuntu 24.04.5 LTS (hostname `suricata`) | `SENSOR-IP` | Suricata 8.0.8 (53.745 rule enabled, `ens33`), Wazuh Agent `002` grup `linux-sensor` — forwarding `eve.json` belum terverifikasi |
+| **ubuntu-suricata** | Ubuntu 24.04.5 LTS (hostname `suricata`) | `SENSOR-IP` | Suricata 8.0.8 `active (running)` (53.745 rule enabled, `ens33`), Wazuh Agent `002` grup `linux-sensor` — forwarding `eve.json` outbound terbukti (`100207`), inbound `100208` pending |
 | **Host CLI** | Host OS | — | OpenCode AI CLI sebagai red team otomatis (Phase 3) |
 
 ---
@@ -328,11 +328,15 @@ sudo suricata -T -c /etc/suricata/suricata.yaml -v
 sudo systemctl enable --now suricata
 ```
 
-Output test membuktikan: Suricata `8.0.8 RELEASE` mode `SYSTEM`/IDS, 2 CPU, `fast.log`/`eve.json`/`stats.log` terinisialisasi, `53745 rules successfully loaded, 0 rules failed`. Capture aktifnya service (`systemctl status suricata`) belum ada, sehingga status service dicatat parsial.
+Output test membuktikan: Suricata `8.0.8 RELEASE` mode `SYSTEM`/IDS, 2 CPU, `fast.log`/`eve.json`/`stats.log` terinisialisasi, `53745 rules successfully loaded, 0 rules failed`. Status service kemudian terkonfirmasi `active (running)` sejak 07:37:13 UTC (PID 27865, ±437 MB).
 
 ![Suricata config test](../images/25-suricata-config-test-ens33.png)
 
 *Gambar 4.10 — Config test Suricata di ens33 lolos; service di-enable.*
+
+![Service Suricata active](../images/28-suricata-service-active.png)
+
+*Gambar 4.11 — `suricata.service` active (running).*
 
 **Agent Linux.**
 
@@ -345,15 +349,21 @@ sudo systemctl status wazuh-agent   # active (running), 4.14.11-1
 
 ![Wazuh agent Linux](../images/26-wazuh-agent-linux-active.png)
 
-*Gambar 4.11 — Wazuh Agent pada sensor Linux aktif.*
+*Gambar 4.12 — Wazuh Agent pada sensor Linux aktif.*
 
 Dashboard kini menampilkan dua agent `active`: `001 ThinkBook` (`default` + `windows-endpoints`) dan `002 suricata` (`linux-sensor`, Ubuntu 24.04.5 LTS).
 
 ![Dua agent aktif](../images/27-agents-suricata-active.png)
 
-*Gambar 4.12 — Dua agent aktif di dashboard.*
+*Gambar 4.13 — Dua agent aktif di dashboard.*
 
-> **Batas klaim.** Capture di atas membuktikan sensor terpasang dan agent Linux terdaftar. Pengiriman `eve.json` ke Wazuh Manager — syarat rule flow `100207`/`100208` — **belum terverifikasi**: belum ada capture `tail eve.json` maupun alert Suricata pada agent `002`. Selain itu hanya `ens33` yang terlihat (belum ada NIC mirror), sehingga cakupan trafik yang teramati terbatas. Detail: dokumentasi teknis `11-suricata-linux-sensor.md`.
+**Uji pipeline EVE.** Transfer berkas 12 MB via `scp` dari sensor ke manager memicu rule kustom `100207` (level 12) dua kali, disertai rule bawaan Suricata `86601` dan alert telemetri auth Linux (PAM `5501`/`5502`, sudo `5402`) — bukti `eve.json` terkoleksi agent `002` dan di-match manager untuk arah outbound:
+
+![Rule 100207 menyala](../images/31-rule-100207-outbound-alert.png)
+
+*Gambar 4.14 — Rule `100207` menyala dari agent sensor.*
+
+> **Batas klaim.** Forwarding `eve.json` outbound terbukti. Yang belum terbukti: alert inbound `100208` pada transfer balik 12 MB (tidak terlihat pada capture), mekanisme distribusi config EVE (bersama vs lokal), dan mode mirror/span (hanya `ens33` yang terlihat). Detail: dokumentasi teknis `11-suricata-linux-sensor.md`.
 
 ---
 
@@ -409,16 +419,16 @@ sudo systemctl status wazuh-indexer wazuh-manager wazuh-dashboard --no-pager
 2. Sertifikat dashboard masih **self-signed**.
 3. Rule UFW masih `ALLOW IN Anywhere`; pembatasan per-subnet direkomendasikan.
 4. Keanggotaan grup agent kini terlihat di dashboard (`windows-endpoints` + `linux-sensor`); bukti formal `agent_groups -s/-l` belum di-capture.
-5. Rule bergantung telemetri yang belum terbukti diuji: `100202` (gate `<weekday>`, belum diuji pada akhir pekan), `100203`–`100205` (agent Linux `002` sudah ada, picu SSH belum diuji), `100207`/`100208` (Suricata terpasang, forwarding `eve.json` belum terverifikasi).
+5. Rule yang belum terbukti menyala: `100202` (gate `<weekday>`, belum diuji pada akhir pekan), `100203`–`100205` (agent Linux `002` ada dan telemetri PAM/sudo terbukti, picu SSH belum diuji), `100208` (inbound; transfer balik 12 MB dilakukan tetapi alert belum terlihat). Rule `100207` outbound sudah terbukti.
 6. Rule `100206` (file > 10 MB) belum terbukti menyala; baru parent rule `554` yang terpicu.
 7. Channel `Security` dikoleksi lewat `ossec.conf` lokal endpoint, belum terkelola terpusat via `agent.conf`.
-8. Sensor jaringan baru memperlihatkan satu NIC (`ens33`); mode mirror/span dan simulasi serangan belum diimplementasikan/dibuktikan.
+8. Sensor jaringan baru memperlihatkan satu NIC (`ens33`); mode mirror/span dan simulasi serangan belum dibuktikan. Arah inbound flow (`100208`) juga belum terbukti meski outbound (`100207`) sudah.
 
 ---
 
 ## 8. Rencana Lanjutan
 
-1. **Phase 2 (lanjutan)** — Verifikasi forwarding `eve.json` (capture `systemctl status suricata` + `tail eve.json` + alert agent `002`) untuk mengaktifkan rule `100207`/`100208`; pindahkan blok channel `Security` dari `ossec.conf` lokal endpoint ke `agent.conf` grup agar terkelola terpusat (lalu hapus blok lokal).
+1. **Phase 2 (lanjutan)** — Capture bukti alert inbound `100208` (filter `rule.id: 100208`) dan verifikasi mekanisme config `eve.json` di manager; pindahkan blok channel `Security` dari `ossec.conf` lokal endpoint ke `agent.conf` grup agar terkelola terpusat (lalu hapus blok lokal).
 2. **Phase 3** — Simulasi serangan terkendali menggunakan OpenCode AI CLI dan korelasi alert lintas layer.
 3. **Technical debt** — capture formal `agent_groups -s/-l`, pembatasan UFW per-subnet, backup konfigurasi manager, bukti alert `100202` pada akhir pekan, picu `100206` dengan berkas > 10 MB, dan bukti lalu lintas ter-mirror pada sensor.
 
@@ -426,7 +436,7 @@ sudo systemctl status wazuh-indexer wazuh-manager wazuh-dashboard --no-pager
 
 ## 9. Kesimpulan
 
-Phase 1 berhasil membangun fondasi SOC yang berfungsi: SIEM terpusat berjalan stabil, firewall aktif dengan port minimum, kredensial default telah dirotasi, dan endpoint Windows 11 mengirim telemetri yang terlihat sebagai alert di dashboard. Phase 2 menambahkan lapisan deteksi: sepuluh rule kustom bermitra MITRE yang dikompilasi di manager, dengan tiga di antaranya (`100201`, `100209`, `100210`) terbukti menyala dari simulasi yang dijalankan di sisi endpoint, serta sensor jaringan Suricata 8.0.8 dan agent Linux `002` yang terpasang dan terdaftar — dengan forwarding `eve.json` yang secara jujur masih berstatus belum terverifikasi.
+Phase 1 berhasil membangun fondasi SOC yang berfungsi: SIEM terpusat berjalan stabil, firewall aktif dengan port minimum, kredensial default telah dirotasi, dan endpoint Windows 11 mengirim telemetri yang terlihat sebagai alert di dashboard. Phase 2 menambahkan lapisan deteksi: sepuluh rule kustom bermitra MITRE yang dikompilasi di manager, dengan empat di antaranya (`100201`, `100207`, `100209`, `100210`) terbukti menyala dari simulasi yang dijalankan di sisi endpoint/sensor, serta sensor jaringan Suricata 8.0.8 dan agent Linux `002` yang aktif — dengan forwarding `eve.json` outbound terbukti dan inbound `100208` yang secara jujur masih menunggu bukti.
 
 Nilai teknis utama proyek ini bukan pada keberhasilan instalasi, melainkan pada dokumentasi kegagalan: alokasi LVM yang tidak memadai, validasi password yang tidak lazim, dan korupsi encoding konfigurasi Windows. Ketiganya merupakan kelas masalah yang paling sering ditemui saat deployment SIEM di lingkungan nyata.
 
@@ -462,3 +472,7 @@ Nilai teknis utama proyek ini bukan pada keberhasilan instalasi, melainkan pada 
 | A24 | `25-suricata-config-test-ens33.png` | `suricata -T` lolos di `ens33`, service di-enable |
 | A25 | `26-wazuh-agent-linux-active.png` | Wazuh Agent Linux `active (running)` |
 | A26 | `27-agents-suricata-active.png` | Dashboard: agent `001` + `002` (`linux-sensor`) active |
+| A27 | `28-suricata-service-active.png` | `suricata.service` `active (running)` |
+| A28 | `29-suricata-eve-config-active.png` | Config `alert`/`flow` EVE + `is-active` kedua service |
+| A29 | `30-suricata-scp-12mb-transfer-test.png` | Uji transfer 12 MB via `scp` dua arah |
+| A30 | `31-rule-100207-outbound-alert.png` | Alert `100207` ×2 + `86601` + PAM/sudo dari sensor |

@@ -10,7 +10,7 @@
 ![MITRE](https://img.shields.io/badge/MITRE_ATT%26CK-mapped-B71C1C)
 ![Phase](https://img.shields.io/badge/Phase_1-Completed-success)
 ![Phase 2](https://img.shields.io/badge/Phase_2-Detection_Engineering-blue)
-![Rules](https://img.shields.io/badge/Custom_rules-10_live_%C2%B7_3_firing-B71C1C)
+![Rules](https://img.shields.io/badge/Custom_rules-10_live_%C2%B7_4_firing-B71C1C)
 ![License](https://img.shields.io/badge/License-MIT-yellow)
 
 ---
@@ -21,7 +21,7 @@ A hands-on, self-hosted SOC lab: a single-node **Wazuh 4.14.11** SIEM/XDR stack 
 
 The project focuses on the part of SOC engineering that is usually skipped in tutorials: **the failure modes**. Disk exhaustion during installation, a broken LVM layout, firewall port requirements, XML/BOM corruption on the Windows agent, and password-policy validation quirks are all documented with the actual commands and the resulting terminal output.
 
-**Status:** Phase 1 complete and verified. Phase 2 (detection engineering) is in progress — custom rules are live and firing, and the Suricata Linux sensor (agent `002`) is installed and registered; `eve.json` forwarding into Wazuh still has to be verified. AI-driven attack simulation remains scoped as Phase 3.
+**Status:** Phase 1 complete and verified. Phase 2 (detection engineering) is in progress — custom rules are live and firing, the Suricata Linux sensor (agent `002`) is installed and registered, and outbound `eve.json` forwarding into Wazuh is proven (rule `100207` firing). AI-driven attack simulation remains scoped as Phase 3.
 
 ---
 
@@ -34,9 +34,9 @@ The project focuses on the part of SOC engineering that is usually skipped in tu
 | Storage root setelah perbaikan | 24 GB → **48 GB** (live, tanpa reboot) | ⚠️ [capture `df -h` belum ada](docs/09-evidence-matrix.md) |
 | Port firewall dibuka | 5 rule (22, 123/udp, 443, 1514, 1515) + IPv6 | [capture](images/10-ufw-status-numbered.png) |
 | Endpoint terpantau | 2 agent **active** — Windows 11 (`001`) + sensor Linux (`002`) | [capture](images/27-agents-suricata-active.png) |
-| Network sensor (Suricata) | 8.0.8 terpasang, config test lolos di `ens33`, 53.745 rule enabled | [capture](images/25-suricata-config-test-ens33.png) |
+| Network sensor (Suricata) | 8.0.8 `active (running)`, 53.745 rule enabled, config test lolos di `ens33`; rule `100207` terbukti firing | [capture](images/31-rule-100207-outbound-alert.png) |
 | Alert 24 jam pertama | 319 event (131 medium, 188 low) | [capture](images/14-dashboard-overview.png) |
-| Custom detection rules | 10 rule live (`100201`–`100210`), 3 terbukti firing | [capture](images/22-rule-100201-logon-alert.png) |
+| Custom detection rules | 10 rule live (`100201`–`100210`), 4 terbukti firing | [capture](images/31-rule-100207-outbound-alert.png) |
 | File Integrity Monitoring | Real-time pada `Downloads` & `Public` (event `550`/`553`/`554`) | [capture](images/21-fim-events-downloads.png) |
 
 ---
@@ -49,8 +49,8 @@ flowchart TB
         AI["OpenCode AI CLI<br/>MITRE ATT&CK playbooks"]
     end
 
-    subgraph NET["🟢 Network Guard — Phase 2 (installed · eve forwarding ⚠️)"]
-        SUR["ubuntu-suricata (host: suricata)<br/>Ubuntu 24.04.5 + Suricata 8.0.8<br/>53.745 rules enabled · eve.json target"]
+    subgraph NET["🟢 Network Guard — Phase 2 (installed · eve ✅ outbound)"]
+        SUR["ubuntu-suricata (host: suricata)<br/>Ubuntu 24.04.5 + Suricata 8.0.8<br/>53.745 rules enabled · eve.json → 100207"]
     end
 
     subgraph END["🟠 Endpoint Victim — Phase 1 (done)"]
@@ -64,7 +64,7 @@ flowchart TB
     AI -.->|"simulasi serangan"| END
     AI -.->|"simulasi serangan"| NET
     WIN ==>|"1514/tcp · eventchannel"| MGR
-    SUR -.->|"1514/tcp · EVE JSON"| MGR
+    SUR ==>|"1514/tcp · EVE JSON"| MGR
 ```
 
 Legenda: garis **tebal** = sudah diimplementasikan & terverifikasi · garis **putus-putus** = roadmap Phase 2–3.
@@ -75,7 +75,7 @@ Legenda: garis **tebal** = sudah diimplementasikan & terverifikasi · garis **pu
 | :--- | :--- | :--- | :--- | :--- |
 | **`endpointserver`**<br/>`SIEM-IP` | Ubuntu Server 24.04 LTS | Central SIEM & XDR | Wazuh 4.14.11 All-in-One, LVM 48 GB, UFW | ✅ Live |
 | **`Windows_sysmon`**<br/>`AGENT-IP` | Windows 11 Home 26300 | Endpoint victim | Sysmon64 (SwiftOnSecurity), Wazuh Agent 4.14.11 | ✅ Active |
-| **`ubuntu-suricata`**<br/>`SENSOR-IP` (hostname `suricata`) | Ubuntu 24.04.5 LTS | Network IDS | Suricata 8.0.8 (53.745 rule enabled, `ens33`), Wazuh Agent `002` grup `linux-sensor` | 🟡 Installed · forwarding `eve.json` ⚠️ |
+| **`ubuntu-suricata`**<br/>`SENSOR-IP` (hostname `suricata`) | Ubuntu 24.04.5 LTS | Network IDS | Suricata 8.0.8 (53.745 rule enabled, `ens33`), Wazuh Agent `002` grup `linux-sensor` | ✅ Active · eve outbound terbukti (`100208` ⏳) |
 | **Host CLI** | Host OS | Autonomous red team | OpenCode AI CLI | ⏳ Phase 3 |
 
 > `SIEM-IP`, `AGENT-IP`, dan `SENSOR-IP` adalah placeholder — alamat IP asli sudah disamarkan di seluruh dokumen dan pada capture yang menampilkannya.
@@ -105,7 +105,7 @@ Legenda: garis **tebal** = sudah diimplementasikan & terverifikasi · garis **pu
 ├── configs/
 │   ├── local_rules.xml                # 10 custom detection rules
 │   ├── windows-endpoints-agent.conf   # agent.conf terpusat + FIM
-│   ├── linux-sensor-agent.conf        # target eve.json (belum terverifikasi)
+│   ├── linux-sensor-agent.conf        # eve.json outbound terbukti; 100208 pending
 │   └── sysmon/README.md
 ├── scripts/
 │   ├── 00-install-wazuh-server.sh
@@ -114,7 +114,7 @@ Legenda: garis **tebal** = sudah diimplementasikan & terverifikasi · garis **pu
 │   └── 03-install-sysmon.ps1
 ├── laporan/
 │   └── laporan-implementasi.md   # Format siap Word
-├── images/                       # 26 bukti capture + 2 diagram referensi
+├── images/                       # 30 bukti capture + 2 diagram referensi
 ├── LICENSE
 └── .gitignore
 ```
@@ -191,7 +191,7 @@ Agent `ThinkBook` (Windows 11) terdaftar dan **active**, mengirim event ke manag
 
 ## 🔍 Phase 2 — Detection Engineering
 
-Sepuluh rule kustom (`100201`–`100210`) dipetakan ke MITRE ATT&CK, ditambah kebijakan endpoint terpusat dengan FIM real-time. **Tiga rule sudah terbukti menyala** dari simulasi yang dijalankan di sisi endpoint.
+Sepuluh rule kustom (`100201`–`100210`) dipetakan ke MITRE ATT&CK, ditambah kebijakan endpoint terpusat dengan FIM real-time. **Empat rule sudah terbukti menyala** — tiga dari simulasi di sisi endpoint Windows, satu (`100207`) dari sensor jaringan Suricata.
 
 | ID | Level | Skenario | MITRE | Uji |
 | :--- | :-: | :--- | :--- | :---: |
@@ -201,7 +201,7 @@ Sepuluh rule kustom (`100201`–`100210`) dipetakan ke MITRE ATT&CK, ditambah ke
 | `100204` | 8 | Login gagal tunggal di luar jam kerja | T1110 | ⏳ |
 | `100205` | 12 | Brute force ≥ 5× / 2 menit | T1110.001 | ⏳ |
 | `100206` | 10 | File baru > 10 MB di endpoint (FIM) | T1105 | ⚠️ |
-| `100207` | 12 | Upload outbound > 10 MB (Suricata flow) | T1048 | ⏳ |
+| `100207` | 12 | Upload outbound > 10 MB (Suricata flow) | T1048 | ✅ |
 | `100208` | 10 | Download inbound > 10 MB (Suricata flow) | T1105 | ⏳ |
 | `100209` | 10 | Eksekusi `curl`/`wget`/`certutil`/`bitsadmin` | T1105 | ✅ |
 | `100210` | 12 | PowerShell ter-encode / hidden window | T1059.001 | ✅ |
@@ -226,13 +226,17 @@ Implementasi, prosedur deployment, dan analisis keterbatasan: [docs/10-custom-de
 
 ### 🛡️ Network Guard — Suricata + Linux Agent
 
-VM sensor Linux (`suricata`, Ubuntu 24.04.5 LTS) kini menjalankan **Suricata 8.0.8**: `suricata-update` memuat 69.727 rule distribusi dengan **53.745 enabled**, interface diarahkan ke `ens33`, dan `suricata -T` lolos (0 rules failed). Pada VM yang sama, **Wazuh Agent 4.14.11** aktif sebagai agent `002` grup `linux-sensor` — dashboard sekarang menampilkan dua agent `active`.
+VM sensor Linux (`suricata`, Ubuntu 24.04.5 LTS) kini menjalankan **Suricata 8.0.8** (`active (running)` sejak 07:37:13 UTC): `suricata-update` memuat 69.727 rule distribusi dengan **53.745 enabled**, interface diarahkan ke `ens33`, dan `suricata -T` lolos (0 rules failed). Pada VM yang sama, **Wazuh Agent 4.14.11** aktif sebagai agent `002` grup `linux-sensor` — dashboard sekarang menampilkan dua agent `active`.
 
 ![Suricata config test](images/25-suricata-config-test-ens33.png)
 
 ![Dua agent aktif](images/27-agents-suricata-active.png)
 
-> ⚠️ **Yang belum terbukti:** pengiriman `eve.json` ke manager dan pencocokan rule flow `100207`/`100208`. Capture membuktikan `eve.json` output terinisialisasi dalam mode test dan service di-`enable --now`, tetapi belum ada capture `status suricata`, `tail eve.json`, maupun alert Suricata di dashboard. Statusnya dicatat jujur sebagai parsial — detail dan tiga lapis bukti yang masih kurang di [docs/11](docs/11-suricata-linux-sensor.md). Catatan lain: hanya satu NIC (`ens33`) yang terlihat, sehingga visibilitas trafiknya terbatas sampai mode mirror/span dibuktikan.
+**Bukti pipeline EVE (outbound).** Uji transfer 12 MB via `scp` dari sensor ke manager memicu rule kustom `100207` (level 12) **dua kali**, berdampingan dengan rule bawaan Suricata `86601` — artinya event `eve.json` terbukti terkoleksi agent `002`, didecode manager, dan di-match ruleset:
+
+![Rule 100207 menyala](images/31-rule-100207-outbound-alert.png)
+
+> ⚠️ **Yang masih belum terbukti:** rule inbound `100208` tidak terlihat pada capture yang sama (transfer balik 12 MB juga dilakukan), dan hanya satu NIC (`ens33`) yang terlihat sehingga visibilitas trafiknya terbatas sampai mode mirror/span dibuktikan. Detail per lapis bukti di [docs/11](docs/11-suricata-linux-sensor.md).
 
 ---
 
@@ -256,7 +260,7 @@ Transparansi status lebih penting daripada klaim berlebihan:
 - [x] SIEM server live + dashboard HTTPS
 - [x] UFW aktif dengan 5 rule (IPv4 + IPv6)
 - [x] Endpoint Windows 11 mengirim telemetri
-- [x] **Custom detection rules** — 10 rule live, 3 terbukti firing (Phase 2)
+- [x] **Custom detection rules** — 10 rule live, 4 terbukti firing (Phase 2)
 - [x] **FIM real-time** pada `Downloads` & `Public` — policy grup diterima agent
 - [x] **Channel `Security`** — aktif; rule `100201` terbukti menyala (level 10)
 - [ ] **`Security` terkelola terpusat** — blok masih lokal di endpoint; pindahkan ke `agent.conf` lalu hapus blok lokal
@@ -265,7 +269,8 @@ Transparansi status lebih penting daripada klaim berlebihan:
 - [ ] **Verifikasi formal grup agent** — dashboard sudah menunjukkan `ThinkBook` pada `default` + `windows-endpoints` dan `suricata` pada `linux-sensor` ([capture 27](images/27-agents-suricata-active.png)); output `agent_groups -s/-l` belum di-capture
 - [x] **Suricata terpasang** — 8.0.8, 53.745 rule enabled, config test lolos di `ens33` (Phase 2)
 - [x] **Linux agent `002`** — aktif, grup `linux-sensor`, terdaftar di dashboard (Phase 2)
-- [ ] **Forwarding `eve.json`** — belum terbukti sampai ke manager; rule `100207`/`100208` menunggu bukti `tail eve.json` + alert dashboard
+- [x] **Forwarding `eve.json` (outbound)** — rule `100207` terbukti menyala dari agent `002` ([capture](images/31-rule-100207-outbound-alert.png))
+- [ ] **Rule `100208` (inbound)** — transfer balik 12 MB dilakukan, tetapi alert-nya belum terlihat pada capture; perlu filter `rule.id: 100208`
 - [ ] **Simulasi serangan** OpenCode AI CLI + korelasi alert lintas layer (Phase 3)
 
 Detail: [docs/08-roadmap.md](docs/08-roadmap.md) · Status bukti per klaim: [docs/09-evidence-matrix.md](docs/09-evidence-matrix.md)

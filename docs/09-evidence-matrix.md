@@ -58,15 +58,17 @@ Legenda status:
 | 35 | Rule `100206` (file > 10 MB) menyala | Parent `554` terbukti, ambang 10 MB belum terlewati | ⚠️ |
 | 36 | Channel `Security` terkelola terpusat via `agent.conf` | Override masih lokal di endpoint | ⚠️ |
 | 37 | Rule `100203`–`100205` aktif | Agent Linux `002` kini ada ([27](../images/27-agents-suricata-active.png)); picu SSH belum diuji | ⏳ |
-| 38 | Rule `100207`/`100208` aktif | Sensor Suricata terpasang ([25](../images/25-suricata-config-test-ens33.png)); forwarding EVE & picu flow belum terbukti | ⚠️ |
+| 38 | Rule `100207` (outbound > 10 MB) menyala, level 12 | [31-rule-100207-outbound-alert.png](../images/31-rule-100207-outbound-alert.png) | ✅ |
 | 39 | Suricata 8.0.8 terpasang, config test lolos di `ens33` | [25-suricata-config-test-ens33.png](../images/25-suricata-config-test-ens33.png) | ✅ |
 | 40 | `suricata-update`: 69.727 rule termuat, 53.745 enabled tertulis | [24-suricata-rules-update.png](../images/24-suricata-rules-update.png) | ✅ |
 | 41 | Interface sensor `ens33` terkonfigurasi (`eth0→ens33`) | [25-suricata-config-test-ens33.png](../images/25-suricata-config-test-ens33.png) | ✅ |
-| 42 | Service Suricata `enable --now` | Prompt kembali tanpa error pada [25](../images/25-suricata-config-test-ens33.png); capture `systemctl status` belum ada | ⚠️ |
-| 43 | Output `eve.json` terinisialisasi (mode test) | Tercantum pada output `suricata -T` di [25](../images/25-suricata-config-test-ens33.png) | ⚠️ |
+| 42 | Service Suricata `active (running)` sejak 07:37:13 UTC | [28-suricata-service-active.png](../images/28-suricata-service-active.png) | ✅ |
+| 43 | Output `eve.json` terisi & konfigurasi `alert`/`flow` aktif | [29-suricata-eve-config-active.png](../images/29-suricata-eve-config-active.png) + alert di [31](../images/31-rule-100207-outbound-alert.png) | ✅ |
 | 44 | Wazuh Agent Linux 4.14.11-1 aktif via systemd | [26-wazuh-agent-linux-active.png](../images/26-wazuh-agent-linux-active.png) | ✅ |
 | 45 | Agent `002` `suricata` (Ubuntu 24.04.5, `linux-sensor`) terdaftar `active` | [27-agents-suricata-active.png](../images/27-agents-suricata-active.png) | ✅ |
-| 46 | Forwarding `eve.json` → manager & match `86600`/`100207`/`100208` | *Belum ada `tail eve.json`/alert dashboard* | ⏳ |
+| 46 | Forwarding `eve.json` → manager & match flow (`86601` + `100207`) | [31-rule-100207-outbound-alert.png](../images/31-rule-100207-outbound-alert.png) | ✅ |
+| 47 | Rule `100208` (inbound > 10 MB) menyala | Transfer balik 12 MB dilakukan ([30](../images/30-suricata-scp-12mb-transfer-test.png)); alert `100208` tidak terlihat pada [31](../images/31-rule-100207-outbound-alert.png) | ⏳ |
+| 48 | Telemetri auth Linux sensor sampai manager (PAM `5501`/`5502`, sudo `5402`) | [31-rule-100207-outbound-alert.png](../images/31-rule-100207-outbound-alert.png) | ✅ |
 
 ---
 
@@ -74,8 +76,8 @@ Legenda status:
 
 | # | Klaim | Status |
 | :-: | :--- | :---: |
-| 47 | Simulasi serangan via OpenCode AI CLI | ⏳ |
-| 48 | Korelasi alert lintas layer (endpoint + network) | ⏳ |
+| 49 | Simulasi serangan via OpenCode AI CLI | ⏳ |
+| 50 | Korelasi alert lintas layer (endpoint + network) | ⏳ |
 
 ---
 
@@ -94,10 +96,7 @@ Untuk menutup gap di atas, cukup tambahkan screenshot berikut (tanpa perlu mengu
 | Trigger FIM > 10 MB | `fsutil file createnew "$env:USERPROFILE\Downloads\test_12MB.zip" 12582912` lalu tunggu alert `100206` |
 | Rule `100202` pada akhir pekan | Jalankan ulang skrip logon sementara pada Sabtu/Minggu, lalu screenshot alert `100202` |
 | Event Sysmon masuk ke Wazuh | Dashboard → Threat Hunting → filter `rule.groups: sysmon` |
-| Status service Suricata | `sudo systemctl status suricata --no-pager` |
-| `eve.json` terisi & diteruskan | `sudo tail -f /var/log/suricata/eve.json` (event `flow`/`alert`), lalu Dashboard → agent `002` |
-| Alert Suricata di Wazuh | Dashboard → Threat Hunting → `agent.id: 002` + filter `rule.id: 86600` |
-| Trigger flow > 10 MB (100207/100208) | Transfer berkas > 10 MB melewati sensor, tunggu alert `100207`/`100208` |
+| Rule `100208` (inbound flow) | Transfer balik > 10 MB, lalu Dashboard filter `rule.id: 100208` |
 | Rule SSH Linux (100203–100205) | Login SSH sukses/gagal dari endpoint ke sensor, verifikasi parent `5715`/`100204` |
 | Topologi sensor (NIC mirror) | `ip -br a` + bukti trafik ter-mirror (`tcpdump -i ens33`) |
 

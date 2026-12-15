@@ -30,6 +30,10 @@ Semua screenshot diambil pada 15 Desember 2026 dari lingkungan lab. Nama file me
 | `25-suricata-config-test-ens33.png` | `suricata -T` lolos di `ens33` (8.0.8, 53.745 rules), lalu `enable --now` | [11](../docs/11-suricata-linux-sensor.md) |
 | `26-wazuh-agent-linux-active.png` | `wazuh-agent` 4.14.11-1 `active (running)` pada sensor Linux | [11](../docs/11-suricata-linux-sensor.md) |
 | `27-agents-suricata-active.png` | Dashboard: agent `001` ThinkBook + `002` suricata (`linux-sensor`), keduanya active | [11](../docs/11-suricata-linux-sensor.md) |
+| `28-suricata-service-active.png` | `suricata.service` `active (running)` sejak 07:37:13 UTC, PID 27865 | [11](../docs/11-suricata-linux-sensor.md) |
+| `29-suricata-eve-config-active.png` | Config `alert`/`flow` pada `suricata.yaml`; `is-active` suricata + wazuh-agent = active/active | [11](../docs/11-suricata-linux-sensor.md) |
+| `30-suricata-scp-12mb-transfer-test.png` | Uji transfer 12 MB sensor→manager & balik via `scp` (dd + scp 100%) | [11](../docs/11-suricata-linux-sensor.md) |
+| `31-rule-100207-outbound-alert.png` | Rule `100207` ×2 (level 12) + `86601` + PAM/sudo dari agent `suricata` | [11](../docs/11-suricata-linux-sensor.md) |
 | `reference/referensi-diagram-soc-lab.jpeg` | Diagram referensi topologi 4 VM | [01](../docs/01-arsitektur-dan-spesifikasi.md) |
 
 ## Catatan
@@ -38,5 +42,6 @@ Semua screenshot diambil pada 15 Desember 2026 dari lingkungan lab. Nama file me
 - Capture `18`–`20` berasal dari Phase 2 (custom detection rules) dan diambil pada 15 Desember 2026 pukul 13:36–13:43.
 - Capture `21`–`23` diambil setelah pengujian dari sisi endpoint pada 15 Desember 2026 pukul 14:17–14:19 (rule `100201` menyala 14:15:45 WIB).
 - Capture `24`–`27` berasal dari instalasi sensor jaringan pada 15 Desember 2026 (07:32–07:43 UTC / 14:32–14:46 WIB): ruleset Suricata, config test, agent Linux, dan daftar dua agent di dashboard.
-- Capture belum tersedia untuk: `df -h` setelah resize LVM, `agent_groups -l`, `verify-agent-conf`, status Sysmon64, `systemctl status suricata`, dan `tail eve.json` — daftar lengkap di [09 · Evidence Matrix](../docs/09-evidence-matrix.md).
-- Seluruh IP sudah disamarkan: `SIEM-IP` (manager), `AGENT-IP` (endpoint Windows), `SENSOR-IP` (sensor Linux). Capture `14`, `15`, dan `17` diredaksi pada address bar dan kolom `IP address`; capture `24`, `25`, dan `27` diredaksi pada output `ip -br a` (termasuk link-local `fe80::…`) dan kolom `IP address`.
+- Capture `28`–`31` diambil setelah verifikasi service & pipeline EVE pada 15 Desember 2026 pukul 15:08–15:28 WIB (`100207` menyala pukul 15:25).
+- Capture belum tersedia untuk: `df -h` setelah resize LVM, `agent_groups -l`, `verify-agent-conf`, status Sysmon64, alert `100208`, dan bukti NIC mirror sensor. Daftar lengkap di [09 · Evidence Matrix](../docs/09-evidence-matrix.md).
+- Seluruh IP sudah disamarkan: `SIEM-IP` (manager), `AGENT-IP` (endpoint Windows), `SENSOR-IP` (sensor Linux). Capture `14`, `15`, dan `17` diredaksi pada address bar dan kolom `IP address`; capture `24`, `25`, dan `27` diredaksi pada output `ip -br a` (termasuk link-local `fe80::…`) dan kolom `IP address`; capture `30` diredaksi pada semua kemunculan IP di perintah `scp`/`curl` dan fingerprint host SSH (`FP-REDACTED`); capture `31` diredaksi pada deskripsi rule.
