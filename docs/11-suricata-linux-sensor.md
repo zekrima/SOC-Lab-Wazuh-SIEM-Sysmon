@@ -278,4 +278,4 @@ This proves both custom SSH rules against real `auth.log` telemetry and confirms
 
 ---
 
-⬅️ [10 · Custom Detection Rules](10-custom-detection-rules.md) · 🏠 [README](../README.md)
+⬅️ [10 · Custom Detection Rules](10-custom-detection-rules.md) · ➡️ [12 · Storage Lifecycle](12-storage-lifecycle.md)

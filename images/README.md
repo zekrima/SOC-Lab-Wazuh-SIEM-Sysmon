@@ -43,6 +43,11 @@ Screenshot diambil pada 15–16 Desember 2026 dari lingkungan lab. Nama file men
 | `38-brute-force-alerts-detail.png` | Detail baris brute-force `5763`/`5551`/`5760`/`5503` | [11](../docs/11-suricata-linux-sensor.md) |
 | `39-rule-100201-logon-recheck.png` | Logon interaktif `Zekrima` 09:17 WIB: `100201` ×2 + `67023`/`67028` — revalidasi channel `Security` pasca-restart agent | [10](../docs/10-custom-detection-rules.md) |
 | `40-rule-100203-100204-ssh-alerts.png` | `100203` (level 10) + `100204` ×2 (level 8) dari agent `suricata`; PAM `5501`/`5502`, sudo `5402`, `86601` | [11](../docs/11-suricata-linux-sensor.md) |
+| `41-custom-soc-dashboard.png` | Dashboard `Hybrid SOC Lab - Detection Overview`: count (1.456), stacked per-agent, top detections, donut MITRE | [13](../docs/13-custom-dashboard.md) |
+| `42-custom-dashboard-by-agent.png` | Panel `SOC - Alerts by Endpoint & Sensor`: bar bertumpuk per `agent.name` (`ThinkBook`, `suricata`, `endpointserver`) | [13](../docs/13-custom-dashboard.md) |
+| `43-custom-dashboard-alert-feed.png` | Panel `SOC - Custom Alert Feed`: tabel `agent.name` / `rule.id` / `level` / `description` / `mitre.id` | [13](../docs/13-custom-dashboard.md) |
+| `44-custom-dashboard-alerts-count.png` | Panel `SOC - Custom Alerts Count`: metric **1.461** (counter live) | [13](../docs/13-custom-dashboard.md) |
+| `45-custom-dashboard-mitre.png` | Panel `SOC - MITRE ATT&CK Techniques`: donut T1078 / T1059.001 / T1048 / T1110 / T1105 | [13](../docs/13-custom-dashboard.md) |
 | `reference/referensi-diagram-soc-lab.jpeg` | Diagram referensi topologi 4 VM | [01](../docs/01-arsitektur-dan-spesifikasi.md) |
 
 ## Catatan
@@ -55,4 +60,6 @@ Screenshot diambil pada 15–16 Desember 2026 dari lingkungan lab. Nama file men
 - Capture `32`–`35` diambil sesudahnya (16:00–16:04 WIB): validasi `agent.conf`, isi kebijakan terpusat, dan hasil uji brute-force SSH.
 - Capture `36`–`38` diambil pada 15 Desember 2026 pukul 16:05 & 16:29–16:30 WIB: restart agent ThinkBook, bukti `100208` (peristiwa 15:28:02), dan detail alert brute-force.
 - Capture `39`–`40` diambil pada 16 Desember 2026 pukul 09:17 dan 09:50–09:51 WIB: revalidasi rule `100201` setelah restart agent, serta bukti rule kustom SSH `100203`/`100204` menyala.
+- Capture `41`–`45` diambil pada 16 Desember 2026 pukul 13:38–13:41 WIB dari dashboard `Hybrid SOC Lab - Detection Overview`. Capture `41` diredaksi pada deskripsi rule yang memuat nilai IP dinamis; tidak ada IP asli yang terlihat di `42`–`45`.
+- Filter DQL pada capture dashboard menampilkan seluruh rentang rule kustom (`100201`–`100210`) + `86601`, tetapi baris alert yang benar-benar muncul hanya dari 7 rule yang terbukti.
 - Seluruh IP sudah disamarkan: `SIEM-IP` (manager), `AGENT-IP` (endpoint Windows), `SENSOR-IP` (sensor Linux). Capture `14`, `15`, dan `17` diredaksi pada address bar dan kolom `IP address`; capture `24`, `25`, dan `27` diredaksi pada output `ip -br a` (termasuk link-local `fe80::…`) dan kolom `IP address`; capture `30` diredaksi pada semua kemunculan IP di perintah `scp`/`curl` dan fingerprint host SSH (`FP-REDACTED`); capture `31` diredaksi pada deskripsi rule; capture `34` diredaksi pada address bar browser; capture `37` diredaksi pada deskripsi rule (`100207`/`100208`); capture `40` diredaksi pada alamat sumber SSH di deskripsi rule `100203`.

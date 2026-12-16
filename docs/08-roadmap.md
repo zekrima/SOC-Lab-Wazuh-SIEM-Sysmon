@@ -1,6 +1,6 @@
 # 08 · Phase 2 Implementation Record
 
-Phase 1 is complete: the SIEM is running, the firewall is active, and the endpoint is monitored. Phase 2 detection engineering is implemented and proven: 7 custom rules trigger on real endpoint, network, and Linux SSH telemetry. This document contains verifiable completion criteria.
+Phase 1 is complete: the SIEM is running, the firewall is active, and the endpoint is monitored. Phase 2 detection engineering is implemented and proven: 7 custom rules trigger on real endpoint, network, and Linux SSH telemetry, and a five-panel custom SOC dashboard consolidates the results. This document contains verifiable completion criteria.
 
 ---
 
@@ -64,6 +64,33 @@ The real implementation (not an example) is in [`configs/local_rules.xml`](../co
   <mitre><id>T1059.001</id></mitre>
 </rule>
 ```
+
+### 2.4 Storage Lifecycle — ⚙️ configuration reference
+
+Four retention layers keep the 48 GB root from filling up again. Procedure: **[12 · Storage Lifecycle](12-storage-lifecycle.md)**.
+
+| Layer | Setting | Status |
+| :--- | :--- | :--- |
+| ISM policy | Delete indices older than `7d`, `ism_template` on `wazuh-alerts-4.x-*`/`wazuh-archives-4.x-*` | ⚙️ applied, no terminal capture |
+| Cluster watermarks | low `88%` · high `92%` · flood stage `95%` | ⚙️ applied, no terminal capture |
+| Local log cleanup | `cron.daily` prunes `*.gz`/`*.sum` older than `7d` + empty dirs | ⚙️ applied, no terminal capture |
+| Suricata logrotate | daily / `100M`, `rotate 2`, `compress`, `HUP` | ⚙️ applied, no terminal capture |
+
+> ⚙️ means the configuration is documented as a reference and was applied in the lab, but it is intentionally **not** listed as screenshot-verified. Capture it (`_ism/explain`, `df -h`) before promoting it to ✅.
+
+### 2.5 Custom SOC Dashboard — ✅ COMPLETE
+
+Five panels over `wazuh-alerts-*`, dark mode, last 24 hours. Panel definitions: **[13 · Custom Dashboard](13-custom-dashboard.md)**.
+
+| Panel | Type | Completion criteria | Status |
+| :--- | :--- | :--- | :---: |
+| `SOC - Custom Alerts Count` | Metric | Renders a non-zero count (1,456 → 1,461 live) | ✅ [41](../images/41-custom-soc-dashboard.png) |
+| `SOC - Alerts by Endpoint & Sensor` | Stacked bar | Split by `agent.name` across time | ✅ [42](../images/42-custom-dashboard-by-agent.png) |
+| `SOC - Top Custom Detections` | Horizontal bar | Ranks detections by `rule.description` | ✅ [41](../images/41-custom-soc-dashboard.png) |
+| `SOC - MITRE ATT&CK Techniques` | Donut | Splits `rule.mitre.id` into T1078/T1059.001/T1048/T1110/T1105 | ✅ [45](../images/45-custom-dashboard-mitre.png) |
+| `SOC - Custom Alert Feed` | Data table | Lists agent, rule ID, level, description, technique | ✅ [43](../images/43-custom-dashboard-alert-feed.png) |
+
+The feed contains only the seven proven rule IDs. The filter text also references the unproven part of the configured range, but those rules never produced an alert and are not claimed.
 
 ---
 

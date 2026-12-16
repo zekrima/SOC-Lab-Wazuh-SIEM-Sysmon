@@ -5,6 +5,7 @@ Every claim in this repository is mapped to evidence that can be inspected. The 
 Status legend:
 
 - ✅ **Verified** — a screenshot or documented transcript shows the final result.
+- ⚙️ **Reference** — configuration is documented and was applied in the lab, but no capture exists yet; not counted as proven.
 
 ---
 
@@ -64,6 +65,12 @@ Status legend:
 | 43 | Rule `100208` (inbound > 10 MB) triggered, level 10 | [37-rule-100208-inbound-alert.png](../images/37-rule-100208-inbound-alert.png) — at 15:28:02, one second after screenshot `31` (15:28:01) | ✅ |
 | 44 | Sensor Linux auth telemetry reached the manager (PAM `5501`/`5502`, sudo `5402`) | [31-rule-100207-outbound-alert.png](../images/31-rule-100207-outbound-alert.png) | ✅ |
 | 45 | SSH brute-force test → built-in alerts `5763` (level 10) + `5551` (repeated PAM failures, level 10) from agent `002` | [34-brute-force-sshd-alerts.png](../images/34-brute-force-sshd-alerts.png), zoomed view [35](../images/35-brute-force-alerts-zoom.png) | ✅ |
+| 46 | Custom SOC dashboard `Hybrid SOC Lab - Detection Overview` built with five panels over `wazuh-alerts-*` | [41-custom-soc-dashboard.png](../images/41-custom-soc-dashboard.png) (four panels) + [43-custom-dashboard-alert-feed.png](../images/43-custom-dashboard-alert-feed.png) (fifth panel) | ✅ |
+| 47 | Per-endpoint/sensor alert timeline renders custom detections from `ThinkBook`, `suricata`, and `endpointserver` | [42-custom-dashboard-by-agent.png](../images/42-custom-dashboard-by-agent.png) | ✅ |
+| 48 | Alert feed lists only the seven proven rule IDs (`100201`, `100203`, `100204`, `100207`–`100210`) | [43-custom-dashboard-alert-feed.png](../images/43-custom-dashboard-alert-feed.png) | ✅ |
+| 49 | Alert count metric is live (1,456 in capture 41 → 1,461 in capture 44) | [41](../images/41-custom-soc-dashboard.png), [44-custom-dashboard-alerts-count.png](../images/44-custom-dashboard-alerts-count.png) | ✅ |
+| 50 | MITRE ATT&CK distribution shows T1078, T1059.001, T1048, T1110, T1105 | [45-custom-dashboard-mitre.png](../images/45-custom-dashboard-mitre.png) | ✅ |
+| 51 | 7-day ISM retention, cluster watermarks, local log cleanup, and Suricata logrotate are documented | [12-storage-lifecycle.md](12-storage-lifecycle.md) — procedure reference only | ⚙️ |
 
 ---
 

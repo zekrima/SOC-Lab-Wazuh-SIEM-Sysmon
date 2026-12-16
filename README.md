@@ -21,7 +21,7 @@ A self-built SOC lab with a single **Wazuh 4.14.11** node (Indexer, Manager, Fil
 
 This project focuses on the part of SOC engineering that tutorials often skip: **failure modes**. A disk filling up during installation, a problematic LVM layout, firewall port requirements, XML/BOM corruption on the Windows agent, and password policy validation quirks are all documented, together with the commands actually run and their terminal output.
 
-**Status:** Phase 1 is complete and verified. Phase 2 detection engineering is implemented and proven: 7 custom detection rules trigger on real endpoint, network, and Linux SSH telemetry, the Linux Suricata sensor (agent `002`) is active, and `eve.json` forwarding to Wazuh is proven in both directions through rules `100207` and `100208`.
+**Status:** Phase 1 is complete and verified. Phase 2 detection engineering is implemented and proven: 7 custom detection rules trigger on real endpoint, network, and Linux SSH telemetry, the Linux Suricata sensor (agent `002`) is active, `eve.json` forwarding to Wazuh is proven in both directions through rules `100207` and `100208`, and a five-panel **custom SOC dashboard** consolidates the detections. Storage is bounded by a 7-day index lifecycle plus log rotation on both nodes.
 
 ---
 
@@ -38,6 +38,7 @@ This project focuses on the part of SOC engineering that tutorials often skip: *
 | SSH brute-force test | 8× controlled failed logins → built-in alerts `5763` + `5551` (level 10) from agent `002` | [screenshot](images/34-brute-force-sshd-alerts.png) |
 | Alerts in the first 24 hours | 319 events (131 medium, 188 low) | [screenshot](images/14-dashboard-overview.png) |
 | Custom detection rules | 7 rules proven to trigger (`100201`, `100203`, `100204`, `100207`–`100210`) | [screenshot](images/40-rule-100203-100204-ssh-alerts.png) |
+| Custom SOC dashboard | 5 panels — alert count, per-agent timeline, top detections, MITRE split, drill-down feed | [screenshot](images/41-custom-soc-dashboard.png) |
 | File Integrity Monitoring | Real-time on `Downloads` & `Public` (events `550`/`553`/`554`) | [screenshot](images/21-fim-events-downloads.png) |
 
 ---
@@ -95,6 +96,8 @@ Legend: **solid** lines = implemented & verified.
 │   ├── 09-evidence-matrix.md     # Klaim ↔ bukti capture
 │   ├── 10-custom-detection-rules.md  # Phase 2: rule kustom
 │   ├── 11-suricata-linux-sensor.md  # Phase 2: Suricata + agent Linux
+│   ├── 12-storage-lifecycle.md      # Phase 2: ISM + logrotate
+│   ├── 13-custom-dashboard.md       # Phase 2: dashboard SOC
 │   └── arsip/                    # Dokumentasi versi awal
 ├── configs/
 │   ├── local_rules.xml                # custom detection rules
@@ -109,7 +112,7 @@ Legend: **solid** lines = implemented & verified.
 │   └── 04-ssh-failed-login-test.ps1  # uji login gagal (100204)
 ├── laporan/
 │   └── laporan-implementasi.md   # Format siap Word
-├── images/                       # 39 screenshots + 2 reference diagrams
+├── images/                       # 44 screenshots + 2 reference diagrams
 ├── LICENSE
 └── .gitignore
 ```
@@ -127,6 +130,8 @@ Legend: **solid** lines = implemented & verified.
 | 5 | **Endpoint Instrumentation** | Sysmon64 + Wazuh Agent on Windows 11, corrupted `ossec.conf` repaired | [docs/06](docs/06-windows-sysmon-agent.md) |
 | 6 | **Network Sensor (Suricata)** | Suricata 8.0.8 + 53,745-rule ruleset enabled on the Linux VM (`ens33`), configuration test passed | [docs/11](docs/11-suricata-linux-sensor.md) |
 | 7 | **Linux Agent** | Wazuh Agent `002` on the sensor, `linux-sensor` group, status `active` | [docs/11](docs/11-suricata-linux-sensor.md) |
+| 8 | **Storage Lifecycle** | ISM 7-day retention, cluster watermarks, local log cleanup, Suricata log rotation | [docs/12](docs/12-storage-lifecycle.md) |
+| 9 | **Custom SOC Dashboard** | 5-panel `Hybrid SOC Lab - Detection Overview` over `wazuh-alerts-*` | [docs/13](docs/13-custom-dashboard.md) |
 
 ### 1 · Wazuh Server Installation
 
@@ -244,6 +249,22 @@ The Linux sensor VM (`suricata`, Ubuntu 24.04.5 LTS) now runs **Suricata 8.0.8**
 
 ![Linux SSH rules 100203 and 100204 triggered](images/40-rule-100203-100204-ssh-alerts.png)
 
+### 📊 Custom SOC Dashboard
+
+A five-panel dashboard named **`Hybrid SOC Lab - Detection Overview`** turns the detections into a triage surface: total alert count, a stacked per-agent timeline, top detection scenarios, a MITRE technique split, and a drill-down alert feed. It reads `wazuh-alerts-*` in dark mode, and the feed shows only the seven proven rules firing.
+
+![Custom SOC dashboard](images/41-custom-soc-dashboard.png)
+
+![Custom alert feed](images/43-custom-dashboard-alert-feed.png)
+
+![MITRE technique distribution](images/45-custom-dashboard-mitre.png)
+
+Panel definitions, filter scope, and the remaining screenshots: [docs/13-custom-dashboard.md](docs/13-custom-dashboard.md).
+
+### 💾 Storage Lifecycle
+
+The 48 GB root is protected by four retention layers: a **7-day ISM policy** with an `ism_template` on `wazuh-alerts-4.x-*`/`wazuh-archives-4.x-*`, raised cluster watermarks tuned for a single node, a daily cron job that prunes compressed alert/archive files older than 7 days, and **logrotate** for Suricata's `eve.json` (daily / 100 MB, 2 rotations). Procedure and verification commands: [docs/12-storage-lifecycle.md](docs/12-storage-lifecycle.md).
+
 ---
 
 ## 🧪 Troubleshooting Matrix
@@ -279,7 +300,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\03-install-sysmon.ps1
 
 ## 🧠 Skills Demonstrated
 
-`SIEM Deployment` · `Wazuh / XDR` · `Detection Engineering` · `MITRE ATT&CK Mapping` · `PCRE2 Rule Writing` · `Network IDS (Suricata)` · `EVE JSON Pipeline` · `Linux Administration (Ubuntu Server)` · `LVM & Storage Troubleshooting` · `Firewall Hardening (UFW)` · `Windows Event Telemetry` · `Sysmon Configuration` · `File Integrity Monitoring` · `Log Pipeline & Agent Management` · `Incident Documentation`
+`SIEM Deployment` · `Wazuh / XDR` · `Detection Engineering` · `MITRE ATT&CK Mapping` · `PCRE2 Rule Writing` · `Network IDS (Suricata)` · `EVE JSON Pipeline` · `Index State Management (ISM)` · `Log Rotation` · `Dashboard Engineering (OpenSearch)` · `Linux Administration (Ubuntu Server)` · `LVM & Storage Troubleshooting` · `Firewall Hardening (UFW)` · `Windows Event Telemetry` · `Sysmon Configuration` · `File Integrity Monitoring` · `Log Pipeline & Agent Management` · `Incident Documentation`
 
 ---
 

@@ -24,6 +24,8 @@ Fokus Phase 1 adalah membangun fondasi yang benar: server SIEM yang stabil, fire
 | Endpoint terpantau | 2 agent `active` (Windows 11 `001` + sensor Linux `002`) |
 | Network sensor | Suricata 8.0.8 `active (running)`; 53.745 rule enabled, config test lolos di `ens33`; rule `100207` & `100208` terbukti firing |
 | Alert 24 jam pertama | 319 event (131 medium, 188 low) |
+| Siklus storage | ISM retensi 7 hari + watermark cluster + `logrotate` Suricata (dokumentasi konfigurasi) |
+| Custom SOC dashboard | 5 panel; 1.461 alert pada filter dashboard (24 jam) |
 | Waktu penyelesaian | ± 1 hari kerja (termasuk troubleshooting) |
 
 ---
@@ -379,6 +381,127 @@ Dashboard kini menampilkan dua agent `active`: `001 ThinkBook` (`default` + `win
 
 ---
 
+### 4.8 Manajemen Siklus Storage
+
+Agar root 48 GB tidak kembali penuh, diterapkan empat lapis retensi:
+
+| Lapis | Target | Kebijakan | Node |
+| :--- | :--- | :--- | :--- |
+| ISM | `wazuh-alerts-4.x-*`, `wazuh-archives-4.x-*` | Hapus index > **7 hari** (`ism_template` agar index baru otomatis terdaftar) | `endpointserver` |
+| Watermark cluster | Alokasi shard | low `88%` · high `92%` · flood stage `95%` | `endpointserver` |
+| Cleanup lokal | `/var/ossec/logs/alerts`, `/archives` | Hapus `*.gz`/`*.sum` > 7 hari + direktori kosong | `endpointserver` |
+| `logrotate` | `/var/log/suricata/*.log`, `*.json` | Harian atau 100 MB, simpan 2 rotasi, `compress`, `HUP` | `ubuntu-suricata` |
+
+```bash
+curl -k -u admin:<PASSWORD_ADMIN_INDEXER> -X PUT \
+  "https://127.0.0.1:9200/_plugins/_ism/policies/wazuh-7d-retention" \
+  -H "Content-Type: application/json" -d '{
+  "policy": {
+    "description": "Hapus otomatis index alert Wazuh > 7 hari",
+    "default_state": "hot",
+    "states": [
+      { "name": "hot", "actions": [],
+        "transitions": [{ "state_name": "delete", "conditions": { "min_index_age": "7d" } }] },
+      { "name": "delete", "actions": [{ "delete": {} }], "transitions": [] }
+    ],
+    "ism_template": [{ "index_patterns": ["wazuh-alerts-4.x-*", "wazuh-archives-4.x-*"], "priority": 100 }]
+  }
+}'
+```
+
+Kebijakan ini diikatkan juga ke index yang sudah ada, lalu watermark cluster disesuaikan untuk cluster **single-node** (default 85%/90% memicu rebalancing yang tidak punya tujuan):
+
+```bash
+curl -k -u admin:<PASSWORD_ADMIN_INDEXER> -X POST \
+  "https://127.0.0.1:9200/_plugins/_ism/add/wazuh-alerts-4.x-*" \
+  -H "Content-Type: application/json" -d '{ "policy_id": "wazuh-7d-retention" }'
+
+curl -k -u admin:<PASSWORD_ADMIN_INDEXER> -X PUT \
+  "https://127.0.0.1:9200/_cluster/settings" \
+  -H "Content-Type: application/json" -d '{
+  "persistent": {
+    "cluster.routing.allocation.disk.watermark.low": "88%",
+    "cluster.routing.allocation.disk.watermark.high": "92%",
+    "cluster.routing.allocation.disk.watermark.flood_stage": "95%"
+  }
+}'
+```
+
+Pembersihan arsip terkompresi dijalankan harian:
+
+```bash
+sudo tee /etc/cron.daily/wazuh-log-cleanup > /dev/null << 'EOF'
+#!/bin/bash
+find /var/ossec/logs/alerts/   -type f \( -name "*.gz" -o -name "*.sum" \) -mtime +7 -delete
+find /var/ossec/logs/archives/ -type f \( -name "*.gz" -o -name "*.sum" \) -mtime +7 -delete
+find /var/ossec/logs/alerts/ /var/ossec/logs/archives/ -mindepth 1 -type d -empty -delete
+EOF
+
+sudo chmod +x /etc/cron.daily/wazuh-log-cleanup
+```
+
+Pada sensor, `eve.json` dirotasi agar tidak menjadi artefak terbesar di VM:
+
+```bash
+sudo tee /etc/logrotate.d/suricata > /dev/null << 'EOF'
+/var/log/suricata/*.log /var/log/suricata/*.json {
+    daily
+    size 100M
+    rotate 2
+    missingok
+    notifempty
+    compress
+    delaycompress
+    sharedscripts
+    postrotate
+        /bin/kill -HUP $(cat /var/run/suricata.pid 2>/dev/null) 2>/dev/null || true
+    endscript
+}
+EOF
+
+sudo logrotate -d /etc/logrotate.d/suricata
+```
+
+> Catatan bukti: konfigurasi retensi diterapkan di lab, tetapi belum memiliki capture terminal khusus sehingga tidak dihitung sebagai klaim terverifikasi screenshot. Verifikasi yang disarankan: `_plugins/_ism/explain`, `_cat/indices`, dan `df -h`.
+
+---
+
+### 4.9 Custom SOC Dashboard
+
+Dashboard **`Hybrid SOC Lab - Detection Overview`** dibangun pada Wazuh Dashboard dengan index pattern `wazuh-alerts-*`, tema gelap, dan rentang 24 jam. Tujuannya menyatukan hasil deteksi kustom ke satu permukaan triage: berapa banyak, dari agent mana, skenario apa yang dominan, teknik MITRE apa, dan baris alert untuk ditelusuri.
+
+| Baris | Panel | Tipe | Bucket / field |
+| :-: | :--- | :--- | :--- |
+| 1 (kiri) | `SOC - Custom Alerts Count` | Metric | Count |
+| 1 (kanan) | `SOC - Alerts by Endpoint & Sensor` | Vertical bar (stacked) | Date histogram `timestamp` · split `agent.name` |
+| 2 (kiri) | `SOC - Top Custom Detections` | Horizontal bar | Count · terms `rule.description` |
+| 2 (kanan) | `SOC - MITRE ATT&CK Techniques` | Donut | Terms `rule.mitre.id` / `rule.mitre.technique` |
+| 3 (penuh) | `SOC - Custom Alert Feed` | Data table | `agent.name`, `rule.id`, `rule.level`, `rule.description`, `rule.mitre.id` |
+
+Filter DQL mencakup seluruh rentang rule kustom (`100201`–`100210`) dan rule bawaan Suricata `86601`. Yang benar-benar muncul pada feed hanya tujuh rule yang terbukti; rule yang tidak tervalidasi tidak menghasilkan alert dan tidak diklaim.
+
+![Custom SOC dashboard](../images/41-custom-soc-dashboard.png)
+
+*Gambar 4.19 — Dashboard `Hybrid SOC Lab - Detection Overview` (4 panel atas).*
+
+![Alerts by endpoint](../images/42-custom-dashboard-by-agent.png)
+
+*Gambar 4.20 — Panel per `agent.name`: `suricata`, `ThinkBook`, dan `endpointserver`.*
+
+![Custom alert feed](../images/43-custom-dashboard-alert-feed.png)
+
+*Gambar 4.21 — Feed alert kustom; seluruh `rule.id` yang terlihat adalah rule yang terbukti.*
+
+![Custom alerts count](../images/44-custom-dashboard-alerts-count.png)
+
+*Gambar 4.22 — Metric count live: 1.461 (capture 41 mencatat 1.456 beberapa menit sebelumnya).*
+
+![MITRE techniques](../images/45-custom-dashboard-mitre.png)
+
+*Gambar 4.23 — Distribusi teknik MITRE: T1078, T1059.001, T1048, T1110, T1105.*
+
+---
+
 ## 5. Verifikasi
 
 ### 5.1 Status Layanan
@@ -427,9 +550,10 @@ sudo systemctl status wazuh-indexer wazuh-manager wazuh-dashboard --no-pager
 
 ## 7. Keterbatasan
 
-1. Arsitektur **single-node** — tidak ada redundansi manager/indexer.
+1. Arsitektur **single-node** — tidak ada redundansi manager/indexer; watermark disk hanya menunda, bukan menyelesaikan, keterbatasan kapasitas.
 2. Sertifikat dashboard masih **self-signed**.
 3. Rule UFW masih `ALLOW IN Anywhere`; pembatasan per-subnet direkomendasikan.
+4. Kebijakan retensi (ISM & `logrotate`) sudah diterapkan tetapi **belum memiliki capture terminal**, sehingga tidak masuk klaim terverifikasi screenshot.
 
 ---
 
@@ -442,7 +566,7 @@ sudo systemctl status wazuh-indexer wazuh-manager wazuh-dashboard --no-pager
 
 ## 9. Kesimpulan
 
-Phase 1 berhasil membangun fondasi SOC yang berfungsi: SIEM terpusat berjalan stabil, firewall aktif dengan port minimum, kredensial default telah dirotasi, dan endpoint Windows 11 mengirim telemetri yang terlihat sebagai alert di dashboard. Phase 2 menambahkan lapisan deteksi: tujuh rule kustom bermitra MITRE yang dikompilasi di manager, seluruhnya (`100201`, `100203`, `100204`, `100207`, `100208`, `100209`, `100210`) terbukti menyala dari simulasi yang dijalankan di sisi endpoint/sensor, serta sensor jaringan Suricata 8.0.8 dan agent Linux `002` yang aktif dengan forwarding `eve.json` kedua arah terbukti.
+Phase 1 berhasil membangun fondasi SOC yang berfungsi: SIEM terpusat berjalan stabil, firewall aktif dengan port minimum, kredensial default telah dirotasi, dan endpoint Windows 11 mengirim telemetri yang terlihat sebagai alert di dashboard. Phase 2 menambahkan lapisan deteksi: tujuh rule kustom bermitra MITRE yang dikompilasi di manager, seluruhnya (`100201`, `100203`, `100204`, `100207`, `100208`, `100209`, `100210`) terbukti menyala dari simulasi yang dijalankan di sisi endpoint/sensor, serta sensor jaringan Suricata 8.0.8 dan agent Linux `002` yang aktif dengan forwarding `eve.json` kedua arah terbukti. Hasil deteksi itu kemudian dioperasionalkan melalui dashboard lima panel, dan umur data dibatasi kebijakan retensi 7 hari agar lab tetap berjalan di satu disk.
 
 Nilai teknis utama proyek ini bukan pada keberhasilan instalasi, melainkan pada dokumentasi kegagalan: alokasi LVM yang tidak memadai, validasi password yang tidak lazim, dan korupsi encoding konfigurasi Windows. Ketiganya merupakan kelas masalah yang paling sering ditemui saat deployment SIEM di lingkungan nyata.
 
@@ -491,3 +615,8 @@ Nilai teknis utama proyek ini bukan pada keberhasilan instalasi, melainkan pada 
 | A37 | `38-brute-force-alerts-detail.png` | Detail baris `5763`/`5551`/`5760`/`5503` brute-force |
 | A38 | `39-rule-100201-logon-recheck.png` | Revalidasi `100201` ×2 dari logon interaktif 16 Desember 2026 09:17 WIB |
 | A39 | `40-rule-100203-100204-ssh-alerts.png` | Rule `100203` (level 10) + `100204` ×2 (level 8) dari agent `002` |
+| A40 | `41-custom-soc-dashboard.png` | Dashboard `Hybrid SOC Lab - Detection Overview` (count, per-agent, top detections, MITRE) |
+| A41 | `42-custom-dashboard-by-agent.png` | Panel alert per endpoint & sensor |
+| A42 | `43-custom-dashboard-alert-feed.png` | Feed alert kustom (agent, rule, level, deskripsi, teknik) |
+| A43 | `44-custom-dashboard-alerts-count.png` | Metric total alert (1.461) |
+| A44 | `45-custom-dashboard-mitre.png` | Distribusi teknik MITRE ATT&CK |
