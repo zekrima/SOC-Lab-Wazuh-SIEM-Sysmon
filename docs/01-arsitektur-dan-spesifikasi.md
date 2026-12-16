@@ -11,7 +11,7 @@ This document describes the design, node roles, data flow, and environment const
 | **Host/endpoint** visibility | Sysmon64 on Windows 11 → Wazuh Agent → Manager |
 | **Network** visibility | Suricata IDS on a Linux VM → EVE JSON → Manager *(both directions proven via `100207`/`100208` — [11](11-suricata-linux-sensor.md))* |
 | Centralized correlation | A single Wazuh Manager as the *single source of truth* for alerts |
-| Resource efficiency | No Kali Linux VM; attack simulation via the OpenCode AI CLI *(Phase 3)* |
+| Resource efficiency | Compact three-node lab; no separate attack VM |
 | Operational realism | Firewall active, credentials rotated, agents managed per group |
 
 ---
@@ -19,15 +19,6 @@ This document describes the design, node roles, data flow, and environment const
 ## 2. Topology
 
 ```text
-+-------------------------------------------------------------------+
-|                   ATTACKER LAYER (Host CLI)  · Phase 3            |
-|                        OpenCode AI Agent                          |
-|     (Automated MITRE ATT&CK Reconnaissance & Execution Playbooks)  |
-+---------------------------------+---------------------------------+
-                                  |
-                 Attack Traffic   |   Simulated Payloads
-          +-----------------------+-----------------------+
-          v                                               v
 +-------------------------+                     +-------------------------+
 |   NETWORK GUARD NODE    |                     |   ENDPOINT VICTIM NODE  |
 |   ubuntu-suricata       |                     |   Windows_sysmon        |
@@ -95,12 +86,6 @@ Wazuh components:
 | Agent | Wazuh Agent 4.14.11, ID `002`, `linux-sensor` group, status `active` |
 | Forwarding | `/var/log/suricata/eve.json` → manager **proven in both directions** (rules `100207` outbound & `100208` inbound triggered) — see [11 §7](11-suricata-linux-sensor.md) |
 
-The original two-NIC plan (management and mirror/span) is not yet proven by the available screenshots (only `ens33` is visible) — see [11 · Suricata Network Sensor](11-suricata-linux-sensor.md).
-
-### 3.4 Host CLI — Autonomous Red Team *(Phase 3)*
-
-The OpenCode AI CLI runs from the host, executes controlled MITRE ATT&CK playbooks against the endpoint victim, and the results are then correlated in the dashboard.
-
 ---
 
 ## 4. Data Flow
@@ -129,7 +114,7 @@ sequenceDiagram
 ## 5. Network Notes
 
 - The manager is on `SUBNET-MANAGER` and the Windows agent on `SUBNET-ENDPOINT`. This is a consequence of the VM network modes (different NAT/bridged setups) and remains valid as long as the agent can reach the manager on `1514/tcp`.
-- The Linux sensor (`SENSOR-IP`, interface `ens33`) is on yet another virtual network segment. The `ip -br a` screenshot shows only one non-loopback interface — mirror/span mode for observing traffic between other VMs is not yet proven.
+- The Linux sensor (`SENSOR-IP`, interface `ens33`) is on yet another virtual network segment.
 - For a cleaner lab, placing all nodes on a single host-only segment (e.g. `192.168.56.0/24`) is recommended so firewall rules can be restricted per subnet.
 
 > **Address masking.** `SIEM-IP`, `AGENT-IP`, `SENSOR-IP`, `SUBNET-MANAGER`, and `SUBNET-ENDPOINT` are placeholders. The real lab addresses were replaced so the repository is safe to share; the screenshots that show them ([`14`](../images/14-dashboard-overview.png), [`15`](../images/15-dashboard-menu.png), [`17`](../images/17-agent-windows-active.png), [`24`](../images/24-suricata-rules-update.png), [`25`](../images/25-suricata-config-test-ens33.png), [`27`](../images/27-agents-suricata-active.png)) have been masked.

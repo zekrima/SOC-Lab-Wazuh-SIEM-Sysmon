@@ -114,15 +114,6 @@ Dokumentasi lengkap pembangunan *Home Lab Security Operations Center (SOC)* berb
 
 ---
 
-## ⏳ Tahapan Selanjutnya (In Progress & Next Steps)
-
-- [ ] **Provisioning VM Network Guard (`ubuntu-suricata`):** Menyelesaikan pengunduhan ISO dan instalasi OS Ubuntu Server pada VM kedua.
-- [ ] **Instalasi Suricata IDS & Wazuh Agent:** Memasang Suricata (`suricata-update`), mengonfigurasi pemantauan interface jaringan lab, memasang `wazuh-agent` (`ubuntu-suricata` ke grup `linux-sensors`), dan meneruskan log `/var/log/suricata/eve.json` ke Wazuh Manager.
-- [ ] **Penerapan Custom Detection Rules (`local_rules.xml`):** Menambahkan aturan deteksi khusus untuk memetakan teknik MITRE ATT&CK (`T1059.001` *Encoded PowerShell*, `T1082` *System Discovery*, `T1046` *Network Service Discovery*).
-- [ ] **Simulasi Serangan Berbasis OpenCode AI CLI:** Menjalankan skenario *Purple Team* terkendali dari host CLI menggunakan OpenCode untuk memvalidasi korelasi alert antara Suricata (jaringan) dan Sysmon (endpoint) di Wazuh Dashboard.
-
----
-
 ## 🛠️ Ringkasan Pembelajaran & Troubleshooting
 
 | Kendala yang Ditemui | Penyebab | Solusi yang Diterapkan |

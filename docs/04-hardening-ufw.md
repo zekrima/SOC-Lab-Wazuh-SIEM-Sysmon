@@ -134,13 +134,6 @@ sudo ufw delete allow 22/tcp
 sudo ufw allow from ADMIN-HOST-IP to any port 22 proto tcp
 ```
 
-Additional items not yet implemented in Phase 1:
-
-- [ ] `PermitRootLogin no` and key-only authentication on SSH
-- [ ] Fail2ban for SSH & dashboard
-- [ ] Dashboard certificate from an internal CA (not self-signed)
-- [ ] Explicit `ufw default deny incoming` + periodic rule audits
-
 ---
 
 ## 7. Lessons Learned

@@ -77,7 +77,7 @@ INFO: Starting the Wazuh manager installation.
 ```
 
 ![Indexer & manager installation progress](../images/02-install-wazuh-indexer-manager.png)
-![Installation log in progress](../images/03-install-wazuh-log-progress.png)
+![Installation log output](../images/03-install-wazuh-log-progress.png)
 
 > `INFO: Verbose logging redirected to /var/log/wazuh-install.log` — this file is **only created after** the installer passes its initial stage. Running `tail` too early produces `No such file or directory` (visible in the initial check screenshot).
 

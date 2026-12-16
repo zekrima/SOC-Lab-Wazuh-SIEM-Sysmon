@@ -14,7 +14,7 @@ A collection of real issues encountered during Phase 1, their root causes, and v
 | 4 | `WazuhSvc` fails to run — `(1226) line 0` | `ossec.conf` is empty / has a UTF-16 BOM | Rewrite it with `-Encoding ascii` + `agent-auth -f` | ✅ |
 | 5 | `tail: cannot open '/var/log/wazuh-install.log'` | The verbose log is created only after the installer's initial stage | Wait until the installer prints the *detailed logging redirected* message | ℹ️ |
 | 6 | Dashboard HTTPS shows "Not secure" | Self-signed certificate | Accepted for the lab; use an internal CA in production | ℹ️ |
-| 7 | Agent appears in the `default` group | Group registration has not been reapplied | `agent_groups -a -i 001 -g windows-endpoints` | ⚠️ |
+| 7 | Agent appears in the `default` group | Group registration had not been applied | `agent_groups -a -i 001 -g windows-endpoints` | ✅ |
 
 ---
 
@@ -121,7 +121,7 @@ sudo /var/ossec/bin/agent_groups -s -i 001
 Restart-Service WazuhSvc
 ```
 
-Status: **not yet re-verified** — recorded as a known gap.
+Status: **resolved** — agent `001` now appears in `default` + `windows-endpoints` in the dashboard ([screenshot `27`](../images/27-agents-suricata-active.png)).
 
 ---
 

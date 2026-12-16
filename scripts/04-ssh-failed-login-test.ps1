@@ -1,8 +1,7 @@
 <#
 .SYNOPSIS
   Uji terkendali login SSH gagal berulang ke VM sensor lab sendiri,
-  untuk memvalidasi rule Wazuh 100204/100205 (gagal login & brute force
-  di luar jam kerja).
+  untuk memvalidasi rule Wazuh 100204 (login gagal di luar jam kerja).
 
 .DESCRIPTION
   Script ini sengaja HANYA berjalan di dalam jendela waktu rule:
@@ -12,7 +11,7 @@
 
   Semua attempt memakai SATU password salah yang sama (bukan wordlist);
   tujuannya membangkitkan telemetri authentication_failed di sensor,
-  yang kemudian dikorelasikan Wazuh menjadi 100204 lalu 100205.
+  yang kemudian memicu rule 100204.
 
 .EXAMPLE
   powershell -File .\scripts\04-ssh-failed-login-test.ps1 -DryRun
@@ -50,7 +49,7 @@ $inWindow = ($utc.TimeOfDay -ge [TimeSpan]'18:00') -or ($utc.TimeOfDay -lt [Time
 
 if ($DryRun) {
     Log "[DRY-RUN] target=$User@$Target attempts=$Attempts delay=${DelaySec}s inWindowNow=$inWindow"
-    Log "[DRY-RUN] rule yang ditarget: 100204 (per kegagalan) -> 100205 (>=5x/120s)"
+    Log "[DRY-RUN] rule yang ditarget: 100204 (per kegagalan)"
     Log '[DRY-RUN] tidak ada koneksi jaringan yang dibuat.'
     exit 0
 }
@@ -71,4 +70,4 @@ for ($i = 1; $i -le $Attempts; $i++) {
     Log "attempt #$i -> $msg (exit=$LASTEXITCODE)"
     if ($i -lt $Attempts) { Start-Sleep -Seconds $DelaySec }
 }
-Log 'SELESAI. Cek dashboard: filter agent.id 002, rule.id 100204 / 100205 (15 menit terakhir).'
+Log 'SELESAI. Cek dashboard: filter agent.id 002, rule.id 100204 (15 menit terakhir).'

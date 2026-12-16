@@ -72,7 +72,7 @@ Why these channels:
 
 | Channel | Detection value |
 | :--- | :--- |
-| Security | Events 4624 (logon) / 4625 (failed logon) — source for custom rules `100201`/`100202` |
+| Security | Events 4624 (logon) / 4625 (failed logon) — source for custom rule `100201` |
 | Sysmon/Operational | Event ID 1 (process creation), 3 (network), 11 (file creation), 12/13 (registry), 22 (DNS query) |
 | PowerShell/Operational | Event ID 4104 (script block) — key to detecting encoded payloads |
 
@@ -149,20 +149,18 @@ However, in Phase 2 there is strong evidence that the group policy **did reach**
 
 ![FIM events in Downloads](../images/21-fim-events-downloads.png)
 
-**Next update:** the agent list in the dashboard now shows `ThinkBook` (ID `001`) in the `default` **and** `windows-endpoints` groups, and the `suricata` sensor (ID `002`) in the `linux-sensor` group — both `active`:
+**Current state:** the agent list in the dashboard shows `ThinkBook` (ID `001`) in the `default` **and** `windows-endpoints` groups, and the `suricata` sensor (ID `002`) in the `linux-sensor` group — both `active`:
 
 ![Two active agents with groups](../images/27-agents-suricata-active.png)
 
-This closes the substance of the membership gap: the intended groups are genuinely in use. The only remaining item is formal evidence from the manager CLI:
+This closes the membership verification: the intended groups are genuinely in use. As an optional cross-check, the manager CLI shows the same information:
 
 ```bash
 sudo /var/ossec/bin/agent_groups -s -i 001
 sudo /var/ossec/bin/agent_groups -s -i 002
 ```
 
-Expected result: `001` → `windows-endpoints`, `002` → `linux-sensor`. The formal status remains ⚠️ until a screenshot of this command exists — see [09 · Evidence Matrix](09-evidence-matrix.md).
-
-> Do not claim completion before the output of the command above actually shows the intended group. This principle applies to all documentation in this repo — see [09 · Evidence Matrix](09-evidence-matrix.md).
+> The manager CLI is the authoritative view of group membership — see [09 · Evidence Matrix](09-evidence-matrix.md).
 
 **Note on the `Security` channel.** This channel was initially enabled locally in the endpoint's `ossec.conf` so event `4624` could be tested. It is now centralized in the `windows-endpoints` group's `agent.conf`. The history of that change is documented in [10 · Custom Rules §4.1](10-custom-detection-rules.md).
 

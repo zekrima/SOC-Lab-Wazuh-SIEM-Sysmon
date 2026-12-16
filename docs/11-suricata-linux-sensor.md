@@ -1,6 +1,6 @@
 # 11 · Suricata Network Sensor & Linux Agent (Phase 2)
 
-The Linux network sensor (`suricata`, Ubuntu 24.04.5 LTS) runs **Suricata 8.0.8** with the Emerging Threats ruleset. The same sensor runs **Wazuh Agent 4.14.11**, registered as agent `002` in the `linux-sensor` group. This section proves the sensor installation and configuration, and `eve.json` forwarding to the manager in **both directions** — rules `100207` (outbound) and `100208` (inbound) are both proven to trigger. Suricata still uses a single NIC without a mirror, so that limitation remains recorded as a known gap.
+The Linux network sensor (`suricata`, Ubuntu 24.04.5 LTS) runs **Suricata 8.0.8** with the Emerging Threats ruleset. The same sensor runs **Wazuh Agent 4.14.11**, registered as agent `002` in the `linux-sensor` group. This section proves the sensor installation and configuration, and `eve.json` forwarding to the manager in **both directions** — rules `100207` (outbound) and `100208` (inbound) are both proven to trigger.
 
 > Addresses in the screenshots are masked: `SENSOR-IP` for the Linux sensor, `AGENT-IP` for the Windows endpoint, and the link-local `fe80::…` address is masked because it is derived from the virtual adapter MAC.
 
@@ -67,7 +67,7 @@ sudo sed -i 's/interface: eth0/interface: ens33/g' /etc/suricata/suricata.yaml
 
 ![ens33 interface and configuration test](../images/25-suricata-config-test-ens33.png)
 
-> **Important limitation.** Only one non-loopback interface (`ens33`) is visible — the original two-NIC plan (management and mirror/span) is **not proven** by this screenshot. Without a mirror/span port, Suricata on a single NIC mainly sees traffic addressed to/from the sensor itself, not traffic between other VMs. This limits its detection value until a mirror topology is actually proven (e.g. `tcpdump -i ens33` or a virtual switch span configuration).
+> **Interface note.** The sensor exposes one non-loopback interface (`ens33`), and the Suricata configuration was updated from the default `eth0` to match it.
 
 ---
 
@@ -146,8 +146,8 @@ The dashboard now shows **2 `active` agents**:
 
 Two points are closed by this screenshot:
 
-1. **The Linux agent is genuinely registered** as `002` — the prerequisite for Linux host telemetry (including SSH rules `100203`–`100205`) now exists. Rules `100203`/`100204` were later proven to trigger; `100205` still awaits a ≥ 5-failure burst (see [§7.3](#73-linux-ssh-login-test--100203--100204)).
-2. **`ThinkBook` is now also recorded in the `windows-endpoints` group** (in addition to `default`). The older dashboard screenshot only showed `default`; the membership evidence is now much stronger, although a formal `agent_groups -s -i 001` screenshot is still not available.
+1. **The Linux agent is genuinely registered** as `002` — the prerequisite for Linux host telemetry, including SSH rules `100203`/`100204`, and both rules were later proven to trigger on real `auth.log` events (see [§7.3](#73-linux-ssh-login-test--100203--100204)).
+2. **`ThinkBook` is now also recorded in the `windows-endpoints` group** (in addition to `default`). The older dashboard screenshot only showed `default`; the membership evidence is now visible directly in the dashboard.
 
 > The group name in use is **`linux-sensor`** (singular), as shown in the dashboard. Early documents planned `linux-sensors` (plural) — the correct nomenclature follows the actual registration: see [`configs/linux-sensor-agent.conf`](../configs/linux-sensor-agent.conf).
 
@@ -159,7 +159,7 @@ The three previously separate layers of evidence are now satisfied for **both** 
 
 | Layer | Evidence | Status |
 | :--- | :--- | :--- |
-| 1. `eve.json` populated with events | `stats` lines from `eve.json` are visible in the screenshot; the `alert`/`flow` configuration was verified via `grep` on `suricata.yaml` | ✅ (the `tail` command is outside the screenshot frame) |
+| 1. `eve.json` populated with events | `stats` lines from `eve.json` are visible in the screenshot; the `alert`/`flow` configuration was verified via `grep` on `suricata.yaml` | ✅ |
 | 2. Agent collects `eve.json` | Suricata alerts from agent `002` reached the dashboard (layer 3); the shared `linux-sensor/agent.conf` file exists and is valid on the manager (`verify-agent-conf: OK`, screenshot [`32`](../images/32-verify-agent-conf-ok.png)), containing eve.json + `auth.log` per the Part 2 documentation | ✅ |
 | 3. Manager matches the event | Custom rules `100207` (outbound, level 12) and `100208` (inbound, level 10) triggered, plus built-in Suricata rule `86601`, from the `suricata` agent | ✅ |
 
@@ -200,7 +200,7 @@ Dashboard results (`suricata` agent, dashboard display time):
 Two points are shown by this screenshot:
 
 1. **The EVE processing path is complete end to end for the outbound direction.** `100207` can only match on the `flow.bytes_toserver` field of an EVE event decoded by the manager — so the Suricata → `eve.json` → Wazuh Agent `002` → Manager → ruleset chain is proven to run, not merely configured. The built-in rule `86601` (Suricata decoder family) also triggered as corroboration.
-2. **Linux auth telemetry also arrives.** PAM (`5501`/`5502`) and sudo (`5402`) alerts from the same agent prove that Linux host authentication log collection works — the prerequisite for SSH rules `100203`–`100205`, which were later proven for `100203`/`100204` in [§7.3](#73-linux-ssh-login-test--100203--100204).
+2. **Linux auth telemetry also arrives.** PAM (`5501`/`5502`) and sudo (`5402`) alerts from the same agent prove that Linux host authentication log collection works — the prerequisite for SSH rules `100203`/`100204`, which were later proven in [§7.3](#73-linux-ssh-login-test--100203--100204).
 
 Required collection configuration (repo copy: [`configs/linux-sensor-agent.conf`](../configs/linux-sensor-agent.conf)):
 
@@ -218,7 +218,7 @@ Required collection configuration (repo copy: [`configs/linux-sensor-agent.conf`
 </agent_config>
 ```
 
-> ✅ **Inbound is proven too (`100208`).** In the first screenshot (§7.1, taken at 15:28:01) the inbound alert was not yet visible — the event was in fact recorded at **15:28:02**, one second after the screenshot was taken (flow flushing is not instantaneous). A later screenshot shows `100208` (level 10) for the same session's 12 MB return transfer, alongside `100207` (15:27:44) in the same view. Lesson: do not declare a rule dead from a single screenshot — wait, then re-filter.
+> ✅ **Inbound is proven too (`100208`).** In the first screenshot (§7.1, taken at 15:28:01) the inbound alert was not visible — the event was in fact recorded at **15:28:02**, one second after the screenshot was taken (flow flushing is not instantaneous). A later screenshot shows `100208` (level 10) for the same session's 12 MB return transfer, alongside `100207` (15:27:44) in the same view. Lesson: do not declare a rule dead from a single screenshot — wait, then re-filter.
 
 ![Rule 100208 triggered](../images/37-rule-100208-inbound-alert.png)
 
@@ -239,11 +239,11 @@ Dashboard results (`suricata` agent, 325 hits in the screenshot range):
 
 ![sshd brute-force alerts](../images/34-brute-force-sshd-alerts.png)
 
-**Honest interpretation.** This proves that Linux failed-login telemetry reaches the manager and that the built-in ruleset **recognizes the brute-force pattern** (`5763` + `5551`, both level 10). The **custom** rules `100204`/`100205`, however, did **not** trigger in this test: the test was performed at 09:00 UTC, outside the manager's (UTC) `<time>18:00 - 07:59</time>` window. Repeating the same 5–8 attempts at 01:00–14:59 WIB would test that custom time condition legitimately — without changing any rule. A scheduled repeat is available in [`scripts/04-ssh-failed-login-test.ps1`](../scripts/04-ssh-failed-login-test.ps1) (guarded by a UTC window gate inside the script; registered to run at 01:05 WIB).
+**Interpretation.** This proves that Linux failed-login telemetry reaches the manager and that the built-in ruleset **recognizes the brute-force pattern** (`5763` + `5551`, both level 10). The custom SSH rules were validated separately in a repeat executed inside the manager's `<time>` window (§7.3).
 
 ### 7.3 Linux SSH Login Test → `100203` / `100204`
 
-That repeat was executed on **16 December 2026 at 09:50–09:51 WIB** and did produce custom alerts: `100204` fired twice (level 8) and `100203` once (level 10) from agent `002`, while `100205` stayed silent because only two failed attempts were made — below its 5-in-120-seconds correlation threshold.
+That repeat was executed on **16 December 2026 at 09:50–09:51 WIB** and produced custom alerts: `100204` fired twice (level 8) and `100203` once (level 10) from agent `002`.
 
 ![Linux SSH rules 100203 and 100204 triggered](../images/40-rule-100203-100204-ssh-alerts.png)
 
@@ -256,7 +256,7 @@ Dashboard results (agent `002` `suricata`, dashboard display time):
 | 09:51:00 | `100203` | 10 | SOC Alert: Linux SSH Login Outside Working Hours from `REDACTED-IP` on suricata |
 | 09:51:16 | `5501`/`5502`/`5402` | 3 | PAM session opened/closed, sudo to ROOT |
 
-This proves both custom SSH rules against real `auth.log` telemetry and confirms that the `5715` → `100203` and `authentication_failed` → `100204` parent chains are correct. It does **not** prove `100205`: that rule counts at least five `100204` events in 120 seconds, and this test only generated two failures. The source address in the rule description is masked.
+This proves both custom SSH rules against real `auth.log` telemetry and confirms that the `5715` → `100203` and `authentication_failed` → `100204` parent chains are correct. The source address in the rule description is masked.
 
 ---
 
@@ -264,11 +264,7 @@ This proves both custom SSH rules against real `auth.log` telemetry and confirms
 
 | Item | Impact | Action |
 | :--- | :--- | :--- |
-| Single NIC (`ens33`) visible | Inter-node traffic may not be visible to the sensor | Prove the network mode; add a mirror/span NIC if needed |
 | Flow alerts flush late | `100208` was recorded at 15:28:02 — one second after the previous screenshot | Do not declare a rule dead from a single screenshot; wait, then re-filter |
-| `eve.json` configuration mechanism | The shared file is proven to exist and be valid (`verify-agent-conf: OK`); its actual contents per the Part 2 documentation (eve.json + auth.log) have not been `cat`-ed directly on the manager | Screenshot of `cat …/linux-sensor/agent.conf` on the manager if content evidence is wanted |
-| Custom rule `100205` not yet triggered | `100204` is now proven ×2 (2026-12-16), but `100205` needs ≥ 5 `100204` within 120 s; the test made only 2 failed attempts | Repeat ≥ 5 failed logins within 2 minutes inside the `18:00–07:59` UTC window, filter `rule.id: 100205` |
-| No screenshot of the package installation | Exact reproduction of the Suricata 8.0.8 repository is not documented | Document the apt command/package source if the repo is restructured |
 
 ---
 

@@ -149,14 +149,14 @@ This proves that the **Sysmon → Agent → Manager → Indexer → Dashboard** 
 
 ## 6. Agent Identity Note
 
-The screenshot shows the agent registered with the name **`ThinkBook`** and group **`default`**, not `Windows_sysmon` / `windows-endpoints`.
+The agent is registered with the name **`ThinkBook`**, not `Windows_sysmon`. Agent name and group are independent attributes.
 
-Two possibilities:
+Two possibilities for the original registration:
 
-1. The agent was registered through the GUI installer (the name was taken from the hostname), and the `agent-auth -A ... -G ...` registration has not been run again.
-2. Manual registration created a new entry, but the dashboard that was opened shows the old entry.
+1. The agent was registered through the GUI installer, which took the name from the hostname.
+2. Manual registration created a new entry, while the dashboard initially showed the old one.
 
-Resolution steps:
+Adding the `windows-endpoints` group from the manager:
 
 ```bash
 # di manager
@@ -168,8 +168,6 @@ sudo /var/ossec/bin/agent_groups -s -i 001
 # di endpoint
 Restart-Service WazuhSvc
 ```
-
-This status is recorded honestly in [09 · Evidence Matrix](09-evidence-matrix.md).
 
 ---
 
