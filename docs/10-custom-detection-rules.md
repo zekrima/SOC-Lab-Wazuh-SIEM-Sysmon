@@ -1,6 +1,6 @@
 # 10 · Custom Detection Rules & Endpoint Policy (Phase 2)
 
-Ten custom detection rules are mapped to MITRE ATT&CK. A centralized endpoint policy is also applied through Sysmon, PowerShell, and real-time FIM. All rules have been compiled and are run by `wazuh-analysisd` 4.14.11. Five rules are proven to generate real alerts; the remaining rules have not yet triggered. On that basis, Phase 2 detection engineering is in progress, with the known gaps still recorded.
+Ten custom detection rules are mapped to MITRE ATT&CK. A centralized endpoint policy is also applied through Sysmon, PowerShell, and real-time FIM. All rules have been compiled and are run by `wazuh-analysisd` 4.14.11. Seven rules are proven to generate real alerts; the remaining rules have not yet triggered. On that basis, Phase 2 detection engineering is in progress, with the known gaps still recorded.
 
 ---
 
@@ -30,9 +30,9 @@ The detection themes were chosen around **three exfiltration/initial access patt
 | :--- | :-: | :--- | :--- | :--- | :--- |
 | `100201` | 10 | Windows Interactive/RDP login outside working hours | `60106` (Security 4624) | T1078 | ✅ **proven** |
 | `100202` | 10 | Windows Interactive/RDP login on a weekend | `60106` | T1078 | ⏳ `<weekday>` condition; test day = Tuesday |
-| `100203` | 10 | Successful Linux SSH login outside working hours | `5715` (sshd) | T1078 | ⏳ Linux agent `002` exists; not yet triggered |
-| `100204` | 8 | Single failed login outside working hours | `authentication_failed` group | T1110 | ⏳ parent rules `5760`/`5503` proven; `<time>` condition was closed during the test |
-| `100205` | 12 | Brute force ≥ 5 failures / 2 minutes outside working hours | `100204` correlation | T1110.001 | ⏳ requires `100204` (manager time window) |
+| `100203` | 10 | Successful Linux SSH login outside working hours | `5715` (sshd) | T1078 | ✅ **proven** — 2026-12-16 09:51 WIB, level 10 |
+| `100204` | 8 | Single failed login outside working hours | `authentication_failed` group | T1110 | ✅ **proven** — ×2 on 2026-12-16 09:50 WIB, level 8 |
+| `100205` | 12 | Brute force ≥ 5 failures / 2 minutes outside working hours | `100204` correlation | T1110.001 | ⏳ requires ≥ 5 `100204` in 120 s; the test only made 2 failed attempts |
 | `100206` | 10 | New file > 10 MB on the endpoint (FIM) | `554` (syscheck) | T1105 | ⚠️ parent rule `554` proven, rule not yet triggered |
 | `100207` | 12 | Outbound upload > 10 MB | `86600` (Suricata flow) | T1048 | ✅ **proven** |
 | `100208` | 10 | Inbound download > 10 MB | `86600` (Suricata flow) | T1105 | ✅ **proven** |
@@ -235,6 +235,8 @@ Because the manager runs on **UTC**, that time is equivalent to **07:15 UTC** �
 
 After the screenshot was taken, the `soc_lab_test` user was deleted and `ossec.conf.bak-*` was kept as a rollback path to the original state.
 
+**Re-check after centralization.** Once the `Security` block was managed centrally and the agent restarted (16:02), a genuine interactive logon on **2026-12-16 at 09:17 WIB** again triggered `100201` twice (alongside `67023`/`67028`), confirming that `4624` events still reach the manager ([`39`](../images/39-rule-100201-logon-recheck.png)).
+
 ### 6.3 Real-Time FIM → Parent Rule `554`
 
 The `windows-endpoints` group `agent.conf` has been received by the endpoint: FIM reports activity in `Downloads` with no additional agent-side configuration.
@@ -269,10 +271,25 @@ scp /tmp/test_12MB.bin sistema@SIEM-IP:/tmp/uploaded_12MB.bin
 
 `100207` matches on the EVE event's `flow.bytes_toserver` (`86600`), so the Suricata → `eve.json` → agent `002` → manager → ruleset chain is proven end to end for the outbound direction. The inbound direction followed one second later: `100208` was recorded at 15:28:02 for the same session's 12 MB return transfer — just after the first screenshot was taken (15:28:01) — and became visible on re-filtering ([`37`](../images/37-rule-100208-inbound-alert.png); details in [11 §7](11-suricata-linux-sensor.md)).
 
+### 6.5 Linux SSH Logins → `100203` / `100204`
+
+On **16 December 2026 at 09:50–09:51 WIB** (02:50–02:51 UTC) the SSH test was repeated while the manager's `<time>18:00 - 07:59</time>` window was open. From the lab host to the sensor, two failed logins were followed by one successful login — all genuine `sshd`/PAM events from agent `002` (`suricata`), with no rule changes:
+
+| Time (WIB) | Rule | Level | Description |
+| :--- | :-: | :-: | :--- |
+| 09:50:52 | `100204` | 8 | SOC Alert: Failed Login Attempt Outside Working Hours on suricata |
+| 09:50:54 | `100204` | 8 | SOC Alert: Failed Login Attempt Outside Working Hours on suricata |
+| 09:51:00 | `100203` | 10 | SOC Alert: Linux SSH Login Outside Working Hours from `REDACTED-IP` on suricata |
+| 09:51:16 | `5501`/`5502`/`5402` | 3 | PAM session opened/closed, sudo to ROOT (corroborating auth telemetry) |
+
+![Linux SSH rules 100203 and 100204 triggered](../images/40-rule-100203-100204-ssh-alerts.png)
+
+Both custom rules therefore match real SSH telemetry, and the parent chain `5715` → `100203` / `authentication_failed` → `100204` is proven. Rule `100205` did **not** fire: it correlates at least five `100204` events within 120 seconds, and this test only produced two failed attempts. The source address in the rule description is masked.
+
 ### Interpretation
 
 1. **The Sysmon → Wazuh chain is proven end to end.** Rule `92213` (level 15) is part of Wazuh's built-in ruleset and can only trigger if a Sysmon *file creation* event actually reaches the manager. This closes the Phase 1 uncertainty, which rested only on "agent active" evidence.
-2. **Five custom rules triggered without adjustment.** `100201`, `100207`, `100208`, `100209`, and `100210` matched on real endpoint/sensor telemetry, indicating that the PCRE2 regexes, field names (`win.eventdata.*`, `flow.*`), and chosen `if_sid` values are correct.
+2. **Seven custom rules triggered without adjustment.** `100201`, `100203`, `100204`, `100207`, `100208`, `100209`, and `100210` matched on real endpoint/sensor telemetry, indicating that the PCRE2 regexes, field names (`win.eventdata.*`, `flow.*`), and chosen `if_sid` values are correct.
 3. **Alert levels are proportionate.** Encoded PowerShell and logons outside working hours received levels 12/10 (medium–high), while administrative events such as user creation stayed at levels 5–8.
 4. **The time condition works in both directions.** `100201` triggered at 07:15 UTC because it was outside working hours; the same logon during working hours would not generate an alert. Conversely, `100202` stayed silent because the day was Tuesday — evidence that `<weekday>` is actually evaluated, not ignored.
 5. **The "custom rules" line is no longer just a configuration claim.** All of the evidence above comes from events generated by the endpoint, not from injection on the server.
@@ -285,7 +302,7 @@ scp /tmp/test_12MB.bin sistema@SIEM-IP:/tmp/uploaded_12MB.bin
 | :--- | :--- | :--- |
 | The `Security` channel is now collected centrally via `agent.conf` | If the local block is still present, events may be sent twice (`WARNING (1958)`) | Confirm the local block in the endpoint `ossec.conf` is actually removed; verify via `ossec.log` |
 | `100202` not yet triggered | `<weekday>weekends</weekday>` gate; test day = Tuesday | Repeat the logon simulation on Saturday/Sunday, or test for 2 minutes with a temporary `<weekday>` and then restore it |
-| A Linux agent now exists (`002`, `linux-sensor` group) | Rules `100203`–`100205` not yet triggered | Test successful/failed SSH logins from the endpoint, verify the parent rules |
+| `100203`/`100204` proven, `100205` not yet triggered | SSH success/failure rules fired on 2026-12-16; `100205` needs ≥ 5 `100204` within 120 s, but only 2 failed attempts were made | Repeat ≥ 5 failed logins within 2 minutes inside the `18:00–07:59` UTC window, filter `rule.id: 100205` |
 | EVE forwarding proven in both directions | Rules `100207` & `100208` triggered ✅; single-NIC mirror visibility remains the limit | Prove mirror/span mode if inter-VM coverage is wanted — see [11](11-suricata-linux-sensor.md) |
 | FIM active, `100206` not yet triggered | The 10 MB threshold was not exceeded (test file 41 KB) | Repeat `fsutil file createnew` at 12 MB, wait for the `554` event |
 | Manager timezone | `<time>` can shift | Align the manager TZ with activity time |

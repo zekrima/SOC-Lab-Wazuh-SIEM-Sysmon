@@ -1,6 +1,6 @@
 # 08 · Phase 2 & 3 Roadmap
 
-Phase 1 is complete: the SIEM is running, the firewall is active, and the endpoint is monitored. Phase 2 detection engineering is in progress: 5 of 10 custom rules are proven to have triggered an alert. Known gaps are still recorded honestly, including the remaining rules that have not yet triggered and Suricata still using a single NIC without a mirror. This document contains verifiable completion criteria, not just a wish list.
+Phase 1 is complete: the SIEM is running, the firewall is active, and the endpoint is monitored. Phase 2 detection engineering is in progress: 7 of 10 custom rules are proven to have triggered an alert. Known gaps are still recorded honestly, including the remaining rules that have not yet triggered and Suricata still using a single NIC without a mirror. This document contains verifiable completion criteria, not just a wish list.
 
 ---
 
@@ -50,8 +50,9 @@ Completion criteria: a Suricata alert appears in the dashboard with `decoder.nam
 | `100210` Encoded PowerShell | T1059.001 | Sysmon ID 1 | ✅ alert triggered (proven) |
 | `100202` Weekend logon | T1078 | Security `60106` | ⏳ `<weekday>` condition; test on Saturday/Sunday |
 | `100206` File > 10 MB (FIM) | T1105 | syscheck `554` | ⚠️ parent rule `554` proven; this rule has not yet triggered |
-| `100203` Successful SSH outside working hours | T1078 | sshd `5715` | ⏳ Linux agent `002` exists; successful-login triggering not yet tested |
-| `100204`/`100205` Failed login & brute force | T1110/T1110.001 | sshd/PAM `5760`/`5503` | ⏳ parent telemetry proven (built-in alert `5763`, level 10); the `<time>` UTC condition was not met during testing |
+| `100203` Successful SSH outside working hours | T1078 | sshd `5715` | ✅ alert triggered 2026-12-16 09:51 WIB (proven, level 10) |
+| `100204` Failed login outside working hours | T1110 | `authentication_failed` | ✅ alert triggered ×2 on 2026-12-16 09:50 WIB (proven, level 8) |
+| `100205` Brute force ≥ 5 / 2 min outside working hours | T1110.001 | `100204` correlation | ⏳ needs ≥ 5 `100204` within 120 s; the test made only 2 failed attempts |
 | `100207` Outbound upload > 10 MB | T1048 | Suricata flow `86600` | ✅ alert triggered ×2 from a 12 MB `scp` transfer (level 12) |
 | `100208` Inbound download > 10 MB | T1105 | Suricata flow `86600` | ✅ alert triggered (level 10, 15:28:02) |
 
@@ -59,10 +60,11 @@ Remaining detection engineering work:
 
 - [x] The `Security` channel is now centralized in the `windows-endpoints` group `agent.conf` (screenshot [`33`](../images/33-windows-endpoints-agent-conf.png)); remaining: confirm the local block on the endpoint is actually removed to avoid duplication
 - [ ] Evidence of a `100202` alert from a weekend logon
-- [ ] Evidence of alerts from custom rules `100204`/`100205` — repeat failed logins between 01:00–14:59 WIB (the manager time window in UTC); built-in alert `5763` is already proven
+- [x] Evidence of `100204` — triggered ×2 (level 8) on 2026-12-16 at 09:50 WIB inside the manager time window
+- [ ] Evidence of `100205` — repeat ≥ 5 failed logins within 2 minutes between 01:00–14:59 WIB (the manager time window in UTC)
 - [ ] Trigger `100206` with a file > 10 MB
 - [ ] *System Discovery* (T1082) and *Network Service Discovery* (T1046) rules
-- [ ] Test the successful-Linux-SSH rule (`100203`) — agent `002` already exists; successful-login triggering from an endpoint has not yet been performed
+- [x] Test the successful-Linux-SSH rule (`100203`) — triggered 2026-12-16 09:51 WIB (level 10) from agent `002`
 - [ ] Use `wazuh-logtest` as a ruleset unit test before deployment
 
 The real implementation (not an example) is in [`configs/local_rules.xml`](../configs/local_rules.xml):

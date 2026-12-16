@@ -51,13 +51,13 @@ Status legend:
 | 28 | Threat Hunting per agent (`agent.id: 001`) | [20-threat-hunting-agent.png](../images/20-threat-hunting-agent.png) | ✅ |
 | 29 | `wazuh-analysisd -t` and `verify-agent-conf` OK | `verify-agent-conf` ✅ in [32](../images/32-verify-agent-conf-ok.png); no `wazuh-analysisd -t` screenshot yet | ⚠️ |
 | 30 | `Security` channel collected from the endpoint and event `4624` LogonType 2 reached the manager | [22-rule-100201-logon-alert.png](../images/22-rule-100201-logon-alert.png) | ✅ |
-| 31 | Rule `100201` (logon outside working hours) triggered, level 10 | [22-rule-100201-logon-alert.png](../images/22-rule-100201-logon-alert.png) | ✅ |
+| 31 | Rule `100201` (logon outside working hours) triggered, level 10 | [22-rule-100201-logon-alert.png](../images/22-rule-100201-logon-alert.png); re-validated after the agent restart — `100201` ×2 on 2026-12-16 09:17 WIB ([39](../images/39-rule-100201-logon-recheck.png)) | ✅ |
 | 32 | Rule `100202` (weekend logon) triggered | `<weekday>` gate; test day = Tuesday | ⏳ |
 | 33 | Real-time FIM active (`550`/`553`/`554` on `Downloads`) | [21-fim-events-downloads.png](../images/21-fim-events-downloads.png) | ✅ |
 | 34 | `windows-endpoints` group policy received by the agent (FIM without local configuration) | [21-fim-events-downloads.png](../images/21-fim-events-downloads.png) | ✅ |
 | 35 | Rule `100206` (file > 10 MB) triggered | Parent `554` proven; the 10 MB threshold was not exceeded | ⚠️ |
-| 36 | `Security` channel managed centrally via `agent.conf` | `cat windows-endpoints/agent.conf` contains `Security` in [33](../images/33-windows-endpoints-agent-conf.png); agent restarted (stopped→started 16:02) in [36](../images/36-thinkbook-agent-restart-events.png); local-block removal stated in the Part 2 documentation (no `ossec.log` screenshot yet) | ✅ |
-| 37 | Rules `100203`–`100205` active | Linux agent `002` now exists ([27](../images/27-agents-suricata-active.png)); SSH triggering has not been tested | ⏳ |
+| 36 | `Security` channel managed centrally via `agent.conf` | `cat windows-endpoints/agent.conf` contains `Security` in [33](../images/33-windows-endpoints-agent-conf.png); agent restarted (stopped→started 16:02) in [36](../images/36-thinkbook-agent-restart-events.png); a real logon on 2026-12-16 09:17 WIB still produced `100201` ([39](../images/39-rule-100201-logon-recheck.png)); local-block removal stated in the Part 2 documentation (no `ossec.log` screenshot yet) | ✅ |
+| 37 | Rules `100203`/`100204` (Linux SSH) active and triggered | [40-rule-100203-100204-ssh-alerts.png](../images/40-rule-100203-100204-ssh-alerts.png) — `100203` ×1 (level 10) and `100204` ×2 (level 8) from agent `002` `suricata`, inside the manager `<time>` window | ✅ |
 | 38 | Rule `100207` (outbound > 10 MB) triggered, level 12 | [31-rule-100207-outbound-alert.png](../images/31-rule-100207-outbound-alert.png) | ✅ |
 | 39 | Suricata 8.0.8 installed, configuration test passed on `ens33` | [25-suricata-config-test-ens33.png](../images/25-suricata-config-test-ens33.png) | ✅ |
 | 40 | `suricata-update`: 69,727 rules loaded, 53,745 enabled rules written | [24-suricata-rules-update.png](../images/24-suricata-rules-update.png) | ✅ |
@@ -70,7 +70,7 @@ Status legend:
 | 47 | Rule `100208` (inbound > 10 MB) triggered, level 10 | [37-rule-100208-inbound-alert.png](../images/37-rule-100208-inbound-alert.png) — at 15:28:02, one second after screenshot `31` (15:28:01) | ✅ |
 | 48 | Sensor Linux auth telemetry reached the manager (PAM `5501`/`5502`, sudo `5402`) | [31-rule-100207-outbound-alert.png](../images/31-rule-100207-outbound-alert.png) | ✅ |
 | 49 | SSH brute-force test → built-in alerts `5763` (level 10) + `5551` (repeated PAM failures, level 10) from agent `002` | [34-brute-force-sshd-alerts.png](../images/34-brute-force-sshd-alerts.png), zoomed view [35](../images/35-brute-force-alerts-zoom.png) | ✅ |
-| 50 | Custom rules `100204`/`100205` triggered | Parent rule telemetry `5760`/`5503` proven in [34](../images/34-brute-force-sshd-alerts.png); the manager `<time>` condition (UTC) was closed during the test at 09:00 UTC | ⏳ |
+| 50 | Custom rules `100204` (single failed login) / `100205` (brute force ≥ 5/120 s) triggered | `100204` ✅ ×2 (level 8) from agent `002` in [40](../images/40-rule-100203-100204-ssh-alerts.png); `100205` not yet triggered — only two failed attempts were made, below the 5/120 s correlation threshold | ⚠️ |
 
 ---
 
@@ -98,8 +98,7 @@ To close the gaps above, add the following screenshots (no need to repeat the in
 | FIM trigger > 10 MB | `fsutil file createnew "$env:USERPROFILE\Downloads\test_12MB.zip" 12582912`, then wait for the `100206` alert |
 | Rule `100202` on a weekend | Re-run the temporary logon script on Saturday/Sunday, then screenshot the `100202` alert |
 | Sysmon events reaching Wazuh | Dashboard → Threat Hunting → filter `rule.groups: sysmon` |
-| Rules `100204`/`100205` (custom brute force) | Repeat 5–8 failed logins at 01:00–14:59 WIB (the manager's 18:00–07:59 UTC window), filter `rule.id: 100204` |
-| Linux SSH rule (100203) | Successful SSH login from the endpoint to the sensor inside the window, verify parent rule `5715` → `100203` |
+| Rule `100205` (brute force ≥ 5/120 s) | Repeat ≥ 5 failed logins within 2 minutes at 01:00–14:59 WIB (the manager's 18:00–07:59 UTC window), filter `rule.id: 100205` |
 | Sensor topology (mirror NIC) | `ip -br a` + evidence of mirrored traffic (`tcpdump -i ens33`) |
 
 Once the screenshots are added, change the ⚠️ status to ✅ in this table and in the README.

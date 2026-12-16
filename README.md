@@ -10,7 +10,7 @@
 ![MITRE](https://img.shields.io/badge/MITRE_ATT%26CK-mapped-B71C1C)
 ![Phase](https://img.shields.io/badge/Phase_1-Completed-success)
 ![Phase 2](https://img.shields.io/badge/Phase_2-Detection_Engineering-blue)
-![Rules](https://img.shields.io/badge/Custom_rules-10_live_%C2%B7_5_firing-B71C1C)
+![Rules](https://img.shields.io/badge/Custom_rules-10_live_%C2%B7_7_firing-B71C1C)
 ![License](https://img.shields.io/badge/License-MIT-yellow)
 
 ---
@@ -21,7 +21,7 @@ A self-built SOC lab with a single **Wazuh 4.14.11** node (Indexer, Manager, Fil
 
 This project focuses on the part of SOC engineering that tutorials often skip: **failure modes**. A disk filling up during installation, a problematic LVM layout, firewall port requirements, XML/BOM corruption on the Windows agent, and password policy validation quirks are all documented, together with the commands actually run and their terminal output.
 
-**Status:** Phase 1 is complete and verified. Phase 2 (detection engineering) is in progress: 10 custom rules are live and 5 of them are proven to trigger, the Linux Suricata sensor (agent `002`) is active, and `eve.json` forwarding to Wazuh is proven in both directions through rules `100207` and `100208`. Known gaps remain documented: the remaining rules are not yet triggered, and Suricata still uses a single NIC without a mirror. AI-based attack simulation remains in scope for Phase 3.
+**Status:** Phase 1 is complete and verified. Phase 2 (detection engineering) is in progress: 10 custom rules are live and 7 of them are proven to trigger, the Linux Suricata sensor (agent `002`) is active, and `eve.json` forwarding to Wazuh is proven in both directions through rules `100207` and `100208`. The custom SSH rules `100203`/`100204` are now also proven on real `auth.log` telemetry. Known gaps remain documented: `100202`, `100205`, and `100206` are not yet triggered, and Suricata still uses a single NIC without a mirror. AI-based attack simulation remains in scope for Phase 3.
 
 ---
 
@@ -37,7 +37,7 @@ This project focuses on the part of SOC engineering that tutorials often skip: *
 | Network sensor (Suricata) | 8.0.8 `active (running)`, 53,745 rules enabled, configuration test passed on `ens33`; rules `100207`/`100208` proven to trigger | [screenshot](images/37-rule-100208-inbound-alert.png) |
 | SSH brute-force test | 8× controlled failed logins → built-in alerts `5763` + `5551` (level 10) from agent `002` | [screenshot](images/34-brute-force-sshd-alerts.png) |
 | Alerts in the first 24 hours | 319 events (131 medium, 188 low) | [screenshot](images/14-dashboard-overview.png) |
-| Custom detection rules | 10 rules live (`100201`–`100210`), 5 proven to trigger | [screenshot](images/37-rule-100208-inbound-alert.png) |
+| Custom detection rules | 10 rules live (`100201`–`100210`), 7 proven to trigger | [screenshot](images/40-rule-100203-100204-ssh-alerts.png) |
 | File Integrity Monitoring | Real-time on `Downloads` & `Public` (events `550`/`553`/`554`) | [screenshot](images/21-fim-events-downloads.png) |
 
 ---
@@ -193,14 +193,14 @@ Agent `ThinkBook` (Windows 11) is enrolled and **active**, sending events to the
 
 ## 🔍 Phase 2 — Detection Engineering
 
-Ten custom rules (`100201`–`100210`) are mapped to MITRE ATT&CK. A centralized endpoint policy with real-time FIM is also in place. **Five rules are proven to trigger**: three from simulations on the Windows endpoint and two (`100207`, `100208`) from the Suricata network sensor. The remaining rules are not yet triggered, and their status is recorded in the table below.
+Ten custom rules (`100201`-`100210`) are mapped to MITRE ATT&CK. A centralized endpoint policy with real-time FIM is also in place. **Seven rules are proven to trigger**: three from simulations on the Windows endpoint (`100201`, `100209`, `100210`), two from the Suricata network sensor (`100207`, `100208`), and two Linux SSH rules (`100203`, `100204`). The remaining rules are not yet triggered, and their status is recorded in the table below.
 
 | ID | Level | Scenario | MITRE | Test |
 | :--- | :-: | :--- | :--- | :---: |
 | `100201` | 10 | Windows Interactive/RDP login outside working hours | T1078 | ✅ |
 | `100202` | 10 | Windows Interactive/RDP login on a weekend | T1078 | ⏳ |
-| `100203` | 10 | Successful Linux SSH login outside working hours | T1078 | ⏳ |
-| `100204` | 8 | Single failed login outside working hours | T1110 | ⏳ |
+| `100203` | 10 | Successful Linux SSH login outside working hours | T1078 | ✅ |
+| `100204` | 8 | Single failed login outside working hours | T1110 | ✅ |
 | `100205` | 12 | Brute force ≥ 5× / 2 minutes | T1110.001 | ⏳ |
 | `100206` | 10 | New file > 10 MB on the endpoint (FIM) | T1105 | ⚠️ |
 | `100207` | 12 | Outbound upload > 10 MB (Suricata flow) | T1048 | ✅ |
@@ -219,6 +219,10 @@ Ten custom rules (`100201`–`100210`) are mapped to MITRE ATT&CK. A centralized
 **Real Logon Type 2 → `100201`.** No event injection on the server: the `Security` channel was enabled on the endpoint, then a genuine interactive logon was performed (`LogonType=2`, with a temporary user deleted immediately afterwards). The alert triggered at 14:15:45 WIB — equivalent to 07:15 UTC, inside the manager's `18:00–07:59` window:
 
 ![Rule 100201 alert](images/22-rule-100201-logon-alert.png)
+
+**Re-validated after the policy change.** On 16 December 2026 at 09:17 WIB a genuine interactive logon by the regular user on `ThinkBook` triggered `100201` twice (alongside `67023`/`67028`), confirming that the centralized `Security` channel still delivers `4624` events after the agent restart:
+
+![Rule 100201 recheck](images/39-rule-100201-logon-recheck.png)
 
 **Real-time FIM is active.** Events `550`/`553`/`554` appear on `Downloads` with no additional agent configuration — a sign that the `windows-endpoints` group policy has been received. Rule `100206` itself did not match because the test file was 41 KB, far below the 10 MB threshold:
 
@@ -244,9 +248,13 @@ The Linux sensor VM (`suricata`, Ubuntu 24.04.5 LTS) now runs **Suricata 8.0.8**
 
 > ⚠️ **Note:** only one NIC (`ens33`) is visible on the sensor, so traffic visibility is limited until mirror/span mode is proven. Layer-by-layer evidence details are in [docs/11](docs/11-suricata-linux-sensor.md).
 
-**SSH brute-force test.** Eight controlled failed login attempts against the sensor triggered built-in alerts `5763` (*sshd: brute force*, level 10) and `5551` (PAM *repeated login failures*, level 10) from agent `002` — Linux `auth.log` telemetry is proven to arrive and be recognized by the ruleset. Custom rules `100204`/`100205` are not yet triggered because the test was run outside the manager's `<time>` window (09:00 UTC):
+**SSH brute-force test.** Eight controlled failed login attempts against the sensor triggered built-in alerts `5763` (*sshd: brute force*, level 10) and `5551` (PAM *repeated login failures*, level 10) from agent `002` — Linux `auth.log` telemetry is proven to arrive and be recognized by the ruleset. That first test ran outside the manager's `<time>` window (09:00 UTC), so the custom rules stayed silent:
 
 ![sshd brute-force alerts](images/34-brute-force-sshd-alerts.png)
+
+**Custom SSH rules proven.** The test was repeated on 16 December 2026 at 09:50–09:51 WIB, inside the `18:00–07:59` UTC window: two failed logins triggered `100204` (level 8) and one successful login triggered `100203` (level 10) from agent `002`. `100205` did not fire because it requires at least five `100204` events within 120 seconds, and only two failures were made:
+
+![Linux SSH rules 100203 and 100204 triggered](images/40-rule-100203-100204-ssh-alerts.png)
 
 ---
 
@@ -270,11 +278,12 @@ Transparent status matters more than exaggerated claims:
 - [x] SIEM server active + HTTPS dashboard
 - [x] UFW active with 5 rules (IPv4 + IPv6)
 - [x] Windows 11 endpoint sending telemetry
-- [x] **Custom detection rules** — 10 rules live, 5 proven to trigger (Phase 2)
+- [x] **Custom detection rules** — 10 rules live, 7 proven to trigger (Phase 2)
 - [x] **Real-time FIM** on `Downloads` & `Public` — group policy received by the agent
 - [x] **`Security` channel** — active; rule `100201` proven to trigger (level 10)
 - [x] **Centralized `Security` channel** — now in `windows-endpoints/agent.conf` ([screenshot](images/33-windows-endpoints-agent-conf.png)); `agent.conf` verification for all three groups OK ([screenshot](images/32-verify-agent-conf-ok.png))
 - [ ] **Rule `100202`** — needs a Saturday/Sunday logon for alert evidence
+- [ ] **Rule `100205`** — needs ≥ 5 failed logins within 2 minutes inside the manager time window; `100204` is proven
 - [ ] **Rule `100206`** — needs a file > 10 MB to cross the FIM threshold
 - [ ] **Formal agent group verification** — the dashboard already shows `ThinkBook` in `default` + `windows-endpoints` and `suricata` in `linux-sensor` ([screenshot 27](images/27-agents-suricata-active.png)); `agent_groups -s/-l` output has no screenshot yet
 - [x] **Suricata installed** — 8.0.8, 53,745 rules enabled, configuration test passed on `ens33` (Phase 2)
